@@ -22,6 +22,7 @@ const shalomtrack = require('./shalomtrack');
 const localreply = require('./localreply');
 const sunatruc = require('./sunatruc');
 const sync = require('./sync');
+const alertapago = require('./alertapago');
 const fx = require('./fx');
 const shalomagencias = require('./shalomagencias');
 const ventasmapa = require('./ventasmapa');
@@ -2133,6 +2134,30 @@ async function chooseSyncFolder() {
   win.webContents.send('ui:settings-refresh');
 }
 
+// ---------- AlertaPago: pagos del celular Android del negocio en todas las PCs ----------
+function startAlertapago() {
+  alertapago.start({
+    store,
+    onPayment,
+    onStatus: () => { if (win && !win.isDestroyed()) win.webContents.send('ui:alertapago-status', alertapago.status()); },
+    onRemoved: () => notifier.show({
+      kind: 'vip-info',
+      accountName: 'MultiChat Pro',
+      title: '📲 AlertaPago desconectado',
+      body: 'El dueño quitó esta computadora en AlertaPago. Para volver a recibir los pagos, conéctala con un código nuevo.',
+      canReply: false,
+    }),
+  });
+}
+
+function alertapagoSummary() {
+  const st = alertapago.status();
+  if (!st.linked) return 'Recibe aquí los Yape y Plin que detecta el celular Android (y comparte los de Enlace Móvil)';
+  if (st.state === 'ok') return `🟢 Conectado${st.business ? ` a ${st.business}` : ''}`;
+  if (st.state === 'connecting') return 'Conectando…';
+  return `⚠ ${st.message || 'Sin conexión'}`;
+}
+
 // ---------- Tema por temporada (colores y saludo en fechas especiales del Perú) ----------
 function nthSunday(year, month, n) {
   const d = new Date(year, month, 1);
@@ -2520,6 +2545,8 @@ function settingsPanel() {
           action('onboarding', '🚀 Guía de inicio (4 pasos)'),
           toggle('phoneWatch', 'Avisar si Enlace Móvil se cierra (los Yape no llegarían)', s.phoneWatch !== false),
           action('phoneGuide', '📱 Conectar mi celular (Android o iPhone)', s.phoneType === 'iphone' ? 'iPhone' : s.phoneType === 'android' ? 'Android' : 'Elige tu celular'),
+          action('alertapago', '📲 Conectar con AlertaPago (pagos en todas las PCs)', alertapagoSummary()),
+          ...(s.alertapago ? [action('alertapagoOff', 'Desconectar esta PC de AlertaPago')] : []),
           toggle('paymentAlerts', 'Avisar cuando llegue un pago', s.paymentAlerts),
           toggle('paymentVoice', 'Decir los pagos en voz alta', s.paymentVoice),
           toggle('readAllPhone', 'Leer en voz alta todas las notificaciones del celular', s.readAllPhone),
@@ -2669,6 +2696,11 @@ function settingsDo(id, value) {
     mapaVentas: () => send('ui:mapa-ventas', {}),
     guia: () => send('ui:guia', {}),
     syncFolder: () => chooseSyncFolder(),
+    alertapago: () => send('ui:alertapago', alertapago.status()),
+    alertapagoOff: () => {
+      alertapago.unlink();
+      send('ui:settings-refresh');
+    },
     syncOff: () => {
       settings.syncFolder = '';
       store.save();
@@ -3005,6 +3037,12 @@ function registerIpc() {
   ipcMain.handle('ship:attach-receipt', (_e, id) => (locked ? null : attachReceipt(id)));
   ipcMain.handle('ship:track', (_e, id) => (locked ? { ok: false } : trackShipment(id)));
   ipcMain.handle('ship:set-url', (_e, carrier, url) => (locked ? { ok: false } : setTrackingUrl(carrier, url)));
+  ipcMain.handle('alertapago:link', async (_e, code) => {
+    if (locked) return { ok: false, error: 'Desbloquea MultiChat Pro primero.' };
+    const result = await alertapago.link(code);
+    if (result.ok && win && !win.isDestroyed()) win.webContents.send('ui:settings-refresh');
+    return result;
+  });
   ipcMain.handle('ship:send', (_e, id) => (locked ? { ok: false } : sendShipmentToCustomer(id)));
   ipcMain.handle('sales:export', () => (locked ? false : exportSales()));
   // El botón de la luna apaga "no molestar" del todo (también el horario) o lo enciende ya.
@@ -3329,7 +3367,10 @@ const PAY_VERB = { Yape: 'te yapeó', Plin: 'te plineó', BBVA: 'te plineó' };
 const PAY_LABEL = { Yape: 'Yape', Plin: 'Plin · BBVA', BBVA: 'Plin · BBVA Empresas' };
 
 // "Yape · correo BCP" cuando el pago se tomó del correo de constancia del BCP (aviso del nuevo Outlook).
-const payLabel = (p) => (p.source === 'mail' ? `${PAY_LABEL[p.app]} · correo BCP` : PAY_LABEL[p.app]);
+const payLabel = (p) => (p.source === 'mail' ? `${PAY_LABEL[p.app]} · correo BCP`
+  // Llegó de AlertaPago: del celular Android del negocio o de otra PC con MultiChat.
+  : p.source === 'nube' ? `${p.wallet || p.app} · ${p.from === 'celular' ? 'celular (AlertaPago)' : p.from || 'AlertaPago'}`
+    : PAY_LABEL[p.app]);
 
 const money = (n) => `S/ ${n.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -3362,6 +3403,10 @@ function sayAloud(text) {
 
 // payment.catchUp: llegó mientras MultiChat estaba cerrado; solo se registra, sin aviso ni voz.
 function onPayment(payment) {
+  // AlertaPago: el mismo pago puede llegar de la nube y también por Enlace Móvil en esta PC. Si ya hay uno del mismo
+  // monto en los últimos 3 minutos que vino por el otro camino, no se cuenta ni se avisa dos veces.
+  if (!payment.test && paylog.read(paylog.dayKey(payment.at)).payments.some((p) => Math.abs(p.amount - payment.amount) < 0.005
+    && Math.abs(p.at - payment.at) < 3 * 60000 && (p.source === 'nube') !== (payment.source === 'nube'))) return;
   // El mismo yapeo puede llegar por el celular y por el correo del BCP: si ya hay uno del mismo monto en los últimos
   // 5 minutos que vino por el otro camino, no se cuenta ni se avisa dos veces.
   if (!payment.test && paylog.read(paylog.dayKey(payment.at)).payments.some((p) => Math.abs(p.amount - payment.amount) < 0.005
@@ -3377,6 +3422,8 @@ function onPayment(payment) {
   const found = payment.catchUp ? null : paymatch.match(payment.name, waitingChats);
   if (found && findAccount(found.accountId)) payment.chat = { accountId: found.accountId, title: found.chat, why: found.why, notifId: found.notifId };
   if (!payment.test) paylog.addPayment(payment);
+  // Lo detectado en esta PC (Enlace Móvil / correo) se comparte con las otras PCs y los celulares de AlertaPago.
+  alertapago.share(payment);
   pushPayments();
   if (payment.catchUp || (!payment.test && !store.get().settings.paymentAlerts)) return;
   const list = todayPayments();
@@ -3685,6 +3732,7 @@ function init() {
   setTimeout(announceUpdated, 4000);
   setTimeout(() => { if (!maybeOnboarding()) maybeWelcome(); }, 2500);
   startSync();
+  startAlertapago();
   fx.start({ store, onChange: pushState }); // dólar del día (SUNAT)
   setTimeout(checkPhoneLink, 60_000);
   setInterval(reloadHeavyTabs, 10 * 60_000);

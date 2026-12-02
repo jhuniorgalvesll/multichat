@@ -3,6 +3,10 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.29.0',
+    items: ['📲 Conectar con AlertaPago: los Yape y Plin que detecta el celular Android del negocio (app AlertaPago) llegan al instante a todas las computadoras con MultiChat, con aviso, voz y en el panel de pagos. Y al revés: lo que esta PC detecta por Enlace Móvil (iPhone) o por el correo del BCP también llega a las otras PCs y a los celulares de los cajeros. Se conecta con un código de 8 caracteres que el dueño ve en AlertaPago; el dueño puede quitar una PC desde el celular. Está en ⚙ → Pagos.'],
+  },
+  {
     version: '1.28.0',
     items: ['🎓 Modo vendedor nuevo: una guía al costado del chat con los pasos para atender una venta (saludar, entender qué necesita, precio, envío, agencia, datos, cobrar, verificar el pago, ticket y despedida). Cada paso trae un consejo y un botón que lo hace (pegar el mensaje, abrir agencias, el ticket…). Cada cliente lleva su avance, y el pago y el ticket se marcan solos. Puedes escribir tus propios pasos. Está en ⚙ → Ventas y envíos.'],
   },

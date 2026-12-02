@@ -1817,6 +1817,48 @@ $('phone-modal').addEventListener('keydown', (e) => { if (e.key === 'Escape') cl
 $('pay-phone').addEventListener('click', () => openPhoneGuide());
 api.onPhoneGuide(openPhoneGuide);
 
+// ---------- Conectar con AlertaPago (pagos del celular Android en todas las PCs) ----------
+function alertapagoStateText(st) {
+  if (!st || !st.linked) return 'Esta PC todavía no está conectada.';
+  if (st.state === 'ok') return `🟢 Conectada${st.business ? ` a ${st.business}` : ''}. Los pagos llegan solos. Para conectarla a otro negocio, escribe un código nuevo.`;
+  if (st.state === 'connecting') return 'Conectando…';
+  return `⚠ ${st.message || 'Sin conexión por ahora; se reintentará solo.'}`;
+}
+
+function openAlertapago(st) {
+  if (state.locked) return;
+  $('alertapago-state').textContent = alertapagoStateText(st);
+  $('alertapago-code').value = '';
+  $('alertapago-error').textContent = '';
+  $('alertapago-modal').hidden = false;
+  api.setOverlay(true);
+  $('alertapago-code').focus();
+}
+
+function closeAlertapago() {
+  if ($('alertapago-modal').hidden) return;
+  $('alertapago-modal').hidden = true;
+  api.setOverlay(false);
+}
+
+api.onAlertapago(openAlertapago);
+api.onAlertapagoStatus((st) => { if (!$('alertapago-modal').hidden) $('alertapago-state').textContent = alertapagoStateText(st); });
+$('alertapago-cancel').addEventListener('click', closeAlertapago);
+$('alertapago-modal').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAlertapago(); });
+$('alertapago-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  withBusy(e.target, async () => {
+    $('alertapago-error').textContent = '';
+    const result = await api.alertapagoLink($('alertapago-code').value);
+    if (!result.ok) {
+      $('alertapago-error').textContent = result.error;
+      return;
+    }
+    $('alertapago-state').textContent = `🟢 ¡Listo! Conectada${result.business ? ` a ${result.business}` : ''}. Los pagos del celular llegarán solos a esta PC.`;
+    $('alertapago-code').value = '';
+  });
+});
+
 // -- Configuración --
 
 const ACCENT_COLORS = {

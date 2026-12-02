@@ -420,6 +420,30 @@
     </form>
   </section>
 
+  <!-- Conectar con AlertaPago: los pagos del celular Android del negocio llegan a todas las PCs -->
+  <section class="backdrop" id="alertapago-modal" hidden>
+    <form class="card modal" id="alertapago-form" autocomplete="off">
+      <h2>📲 Conectar con AlertaPago</h2>
+      <p class="note" id="alertapago-state"></p>
+      <p class="note">
+        Con AlertaPago, cada Yape o Plin que detecta el <b>celular Android del negocio</b> aparece al instante en
+        <b>todas las computadoras</b> conectadas, con aviso, voz y en el panel de pagos. Y lo que esta PC detecta por
+        Enlace Móvil (iPhone) también llega a las otras PCs y a los celulares de tus cajeros.
+      </p>
+      <ol class="note">
+        <li>En el celular abre <b>AlertaPago → Ajustes → Computadoras</b>.</li>
+        <li>Toca <b>“Conectar una computadora”</b>: aparece un código de 8 caracteres (dura 15 minutos y sirve para varias PCs).</li>
+        <li>Escríbelo aquí abajo.</li>
+      </ol>
+      <label>Código de AlertaPago <input id="alertapago-code" placeholder="ABCD1234" maxlength="12" style="text-transform:uppercase;letter-spacing:3px;font-weight:700"></label>
+      <p class="error" id="alertapago-error"></p>
+      <div class="actions">
+        <button type="button" id="alertapago-cancel">Cerrar</button>
+        <button type="submit" class="primary">Conectar</button>
+      </div>
+    </form>
+  </section>
+
   <!-- Panel de MultiChat Pro (clic en el logo): versión, actualizaciones y creador -->
   <section class="backdrop drawer-backdrop" id="about-modal" hidden>
     <aside class="drawer drawer-left">

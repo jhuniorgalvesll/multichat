@@ -40,6 +40,10 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.29.0
+
+- **Conectar con AlertaPago**: los Yape y Plin que detecta el celular Android del negocio (app [AlertaPago](https://jhuniorgalvesll.github.io/Alerta-yape/)) llegan al instante a todas las PCs con MultiChat, con aviso, voz y en el panel de pagos. Lo que una PC detecta por Enlace Móvil (iPhone) o por el correo del BCP también se comparte con las otras PCs y con los celulares de los cajeros. Se conecta con un código de 8 caracteres (AlertaPago → Ajustes → Computadoras; dura 15 minutos y sirve para varias PCs). El dueño ve las PCs conectadas y puede quitarlas desde el celular. Si el mismo pago llega por la nube y por Enlace Móvil, se cuenta una sola vez. ⚙ → Pagos → *Conectar con AlertaPago*.
+
 ## Novedades v1.28.0
 
 - **Modo vendedor nuevo**: panel al costado del chat con la guía de venta paso a paso (10 pasos de fábrica: saludar, entender qué necesita, precio, opciones de envío, agencia, datos de envío, cobrar, verificar el pago, ticket, confirmar). Cada paso muestra un consejo y un botón que hace la acción en MultiChat; lo que se pega se revisa y se envía con Enter. El avance es por cliente (chat abierto) y se olvida a los 3 días; "Verificar el pago" e "Imprimir el ticket" se marcan solos cuando MultiChat registra el pago o el ticket de ese chat. El dueño edita los pasos (título, consejo, mensaje y botón), que también se comparten entre PCs con "Mismos ajustes en varias PCs". ⚙ → Ventas y envíos → *Modo vendedor nuevo*.
