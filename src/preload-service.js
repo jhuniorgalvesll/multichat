@@ -103,3 +103,69 @@ function patchNotification() {
 }
 
 webFrame.executeJavaScript(`(${patchNotification.toString()})();`);
+
+// ---- Menús que se salen de la ventana ----
+// En pantallas bajas (laptops de 768 px), el menú de un mensaje que está abajo (Responder, Reenviar… Eliminar) no cabe
+// ni arriba ni abajo y la página lo deja cortado: "Eliminar" queda fuera de la vista. Aquí, cuando aparece un menú,
+// si se sale por abajo se sube lo necesario, y si es más alto que la ventana se le pone su propio scroll.
+// Solo se mueve el menú en la pantalla: no se toca nada más de la página ni se hace clic en nada.
+(() => {
+  const MARGEN = 8;
+  const ITEMS = 'li, [role="menuitem"], [role="button"], [role="option"]';
+  const posicionado = (el) => {
+    const p = getComputedStyle(el).position;
+    return p === 'absolute' || p === 'fixed';
+  };
+  // El contenedor flotante del menú: el ancestro posicionado más cercano de una lista con 3 o más opciones.
+  function menusVisibles() {
+    const out = new Set();
+    for (const lista of document.querySelectorAll('[role="application"], [role="menu"], ul')) {
+      const n = lista.querySelectorAll(ITEMS).length;
+      if (n < 3 || n > 20 || !lista.offsetParent) continue;
+      let el = lista;
+      for (let k = 0; k < 6 && el && el !== document.body; k++) {
+        if (posicionado(el)) { out.add(el); break; }
+        el = el.parentElement;
+      }
+    }
+    return [...out];
+  }
+  function acomodar() {
+    const alto = window.innerHeight;
+    for (const menu of menusVisibles()) {
+      // Se mide en su lugar original (sin lo que se movió antes: la página puede reusar el mismo menú).
+      if (menu.dataset.mcSubido) {
+        menu.style.translate = '';
+        menu.style.maxHeight = '';
+        menu.style.overflowY = '';
+        delete menu.dataset.mcSubido;
+      }
+      const r = menu.getBoundingClientRect();
+      // Paneles de la página (lista de chats, conversación) no son menús.
+      if (r.width < 60 || r.width > window.innerWidth * 0.6 || r.height < 40 || r.height > alto * 0.9 || menu.querySelector('[contenteditable="true"]')) continue;
+      const sobra = r.bottom - (alto - MARGEN);
+      if (sobra <= 1) continue;
+      // Subirlo lo que se sale, sin pasarse del borde de arriba.
+      const subir = Math.min(sobra, Math.max(0, r.top - MARGEN));
+      menu.dataset.mcSubido = String(subir);
+      if (subir > 0) menu.style.translate = `0 -${subir}px`;
+      // Si aun así no cabe (más alto que la ventana): scroll propio dentro del menú.
+      if (r.bottom - subir > alto - MARGEN) {
+        menu.style.maxHeight = `${Math.max(120, alto - (r.top - subir) - MARGEN)}px`;
+        menu.style.overflowY = 'auto';
+      }
+    }
+  }
+  let pendiente = 0;
+  const revisar = () => {
+    if (pendiente) return;
+    pendiente = requestAnimationFrame(() => {
+      pendiente = 0;
+      try { acomodar(); } catch { /* la página cambió */ }
+    });
+  };
+  // Liviano: solo se revisa justo después de un clic o del clic derecho (cuando se abren los menús).
+  for (const ev of ['click', 'contextmenu', 'keydown']) {
+    window.addEventListener(ev, () => { revisar(); setTimeout(revisar, 120); setTimeout(revisar, 400); }, true);
+  }
+})();

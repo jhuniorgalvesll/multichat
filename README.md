@@ -40,7 +40,10 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
-## Novedades v1.28.1
+## Novedades v1.28.1 → v1.28.2
+
+- **Menús que se salían de la ventana** (v1.28.2): en pantallas bajas, el menú de un mensaje que está abajo (Responder, Reenviar… Eliminar) no cabía ni arriba ni abajo y WhatsApp lo dejaba cortado. Ahora, al abrir un menú, si se sale por abajo se sube lo necesario, y si es más alto que la ventana tiene su propio scroll. Solo se mueve el menú en la pantalla; no se hace clic en nada.
+
 
 - **Ventana ajustada a la pantalla**: antes se abría siempre de 1280 × 820 y en laptops de 1366 × 768 la parte de abajo quedaba debajo de la barra de Windows; WhatsApp abría allí sus menús (Eliminar, Reenviar…) y no se podían usar. Ahora la ventana nunca es más grande que el espacio libre de la pantalla, se abre maximizada en pantallas pequeñas, recuerda su tamaño, posición y si estaba maximizada, y se acomoda al pasar a otro monitor o cambiar la resolución.
 

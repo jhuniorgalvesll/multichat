@@ -3,6 +3,10 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.28.2',
+    items: ['🗑️ Menús de WhatsApp completos: en el último mensaje del chat (por ejemplo un PDF), el menú ya no queda cortado abajo. Si no cabe, MultiChat lo sube para que se vea "Eliminar"; si es más alto que la ventana, le pone su propio scroll.'],
+  },
+  {
     version: '1.28.1',
     items: ['🪟 La ventana se ajusta a tu pantalla: ya no queda debajo de la barra de Windows, así los menús de WhatsApp (Eliminar, Reenviar…) se ven completos. En laptops con pantalla pequeña se abre maximizada, y recuerda el tamaño y la posición que le des. Si la pasas a otro monitor, se acomoda sola.'],
   },
