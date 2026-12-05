@@ -3,6 +3,10 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.28.1',
+    items: ['🪟 La ventana se ajusta a tu pantalla: ya no queda debajo de la barra de Windows, así los menús de WhatsApp (Eliminar, Reenviar…) se ven completos. En laptops con pantalla pequeña se abre maximizada, y recuerda el tamaño y la posición que le des. Si la pasas a otro monitor, se acomoda sola.'],
+  },
+  {
     version: '1.28.0',
     items: ['🎓 Modo vendedor nuevo: una guía al costado del chat con los pasos para atender una venta (saludar, entender qué necesita, precio, envío, agencia, datos, cobrar, verificar el pago, ticket y despedida). Cada paso trae un consejo y un botón que lo hace (pegar el mensaje, abrir agencias, el ticket…). Cada cliente lleva su avance, y el pago y el ticket se marcan solos. Puedes escribir tus propios pasos. Está en ⚙ → Ventas y envíos.'],
   },

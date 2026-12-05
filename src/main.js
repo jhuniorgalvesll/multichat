@@ -3,7 +3,7 @@
 const {
   app, BrowserWindow, WebContentsView, Menu, Tray, ipcMain,
   session, shell, dialog, nativeImage, clipboard, ClipboardItem, powerMonitor, nativeTheme, powerSaveBlocker,
-  desktopCapturer,
+  desktopCapturer, screen,
 } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -1878,10 +1878,62 @@ async function importBackup() {
   });
 }
 
-function createWindow() {
-  win = new BrowserWindow({
+// ---------- Tamaño de la ventana según la pantalla ----------
+// La ventana nunca queda más grande que el espacio libre de la pantalla (sin contar la barra de Windows / el Dock).
+// Si quedara debajo de la barra, WhatsApp abriría sus menús (Eliminar, Reenviar…) en una parte que no se ve.
+function areaLibre(bounds) {
+  try {
+    return (bounds ? screen.getDisplayMatching(bounds) : screen.getPrimaryDisplay()).workArea;
+  } catch {
+    return null;
+  }
+}
+function ajustarA(area, b) {
+  const width = Math.min(Math.max(760, b.width), area.width);
+  const height = Math.min(Math.max(480, b.height), area.height);
+  const x = Math.min(Math.max(b.x, area.x), area.x + area.width - width);
+  const y = Math.min(Math.max(b.y, area.y), area.y + area.height - height);
+  return { x, y, width, height };
+}
+function ventanaInicial() {
+  const guardada = store.get().settings.ventana;
+  const valida = guardada && [guardada.x, guardada.y, guardada.width, guardada.height].every(Number.isFinite);
+  const area = areaLibre(valida ? guardada : null);
+  if (!area) return { bounds: { width: 1280, height: 820 }, maximizar: false };
+  const base = valida ? guardada : {
     width: 1280,
     height: 820,
+    x: area.x + Math.round((area.width - 1280) / 2),
+    y: area.y + Math.round((area.height - 820) / 2),
+  };
+  // Pantallas chicas (laptops 1366 × 768): se abre maximizada para aprovechar todo el espacio.
+  const chica = area.width < 1300 || area.height < 860;
+  return { bounds: ajustarA(area, base), maximizar: valida ? Boolean(guardada.max) : chica };
+}
+let guardarVentanaTimer = null;
+function recordarVentana() {
+  clearTimeout(guardarVentanaTimer);
+  guardarVentanaTimer = setTimeout(() => {
+    if (!win || win.isDestroyed() || win.isMinimized() || win.isFullScreen()) return;
+    const max = win.isMaximized();
+    store.get().settings.ventana = { ...(max ? win.getNormalBounds() : win.getBounds()), max };
+    store.save();
+  }, 800);
+}
+// Si la ventana quedó más grande que la pantalla (otro monitor, cambio de resolución), se acomoda.
+function acomodarVentana() {
+  if (!win || win.isDestroyed() || win.isMaximized() || win.isFullScreen() || win.isMinimized()) return;
+  const actual = win.getBounds();
+  const area = areaLibre(actual);
+  if (!area) return;
+  const nuevo = ajustarA(area, actual);
+  if (['x', 'y', 'width', 'height'].some((k) => nuevo[k] !== actual[k])) win.setBounds(nuevo);
+}
+
+function createWindow() {
+  const inicio = ventanaInicial();
+  win = new BrowserWindow({
+    ...inicio.bounds,
     minWidth: 760,
     minHeight: 480,
     title: APP_NAME,
@@ -1910,13 +1962,23 @@ function createWindow() {
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); safeOpenExternal(url); } });
   win.webContents.setWindowOpenHandler(({ url }) => { safeOpenExternal(url); return { action: 'deny' }; });
   win.loadFile(path.join(__dirname, '..', 'ui', 'index.html'));
+  // Maximizar se hace al mostrarla (maximize() en una ventana oculta la mostraría al abrir escondida en la bandeja).
+  if (inicio.maximizar) win.once('show', () => win.maximize());
   win.once('ready-to-show', () => {
     if (!startHidden) win.show();
+    acomodarVentana();
   });
   win.on('resize', () => {
     applyLayout();
     pushState();
+    recordarVentana();
   });
+  win.on('move', recordarVentana);
+  win.on('moved', acomodarVentana);
+  win.on('maximize', recordarVentana);
+  win.on('unmaximize', () => { acomodarVentana(); recordarVentana(); });
+  screen.on('display-metrics-changed', acomodarVentana);
+  screen.on('display-removed', acomodarVentana);
   win.on('close', (event) => {
     if (!quitting && store.get().settings.closeToTray) {
       event.preventDefault();
