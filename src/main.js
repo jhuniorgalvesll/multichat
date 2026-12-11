@@ -3302,6 +3302,7 @@ function registerIpc() {
       recibe: String(a.recibe || '').slice(0, 60),
       horario: Array.isArray(a.horario) ? a.horario.slice(0, 4).map((h) => String(h).slice(0, 80)) : [],
       telefono: String(a.telefono || '').slice(0, 30),
+      km: Number.isFinite(a.km) ? Math.round(a.km) : 0,
     })));
     const view = views.get(activeId);
     if (!view) { await copyText(texto); return { ok: true, copied: true }; }

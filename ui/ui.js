@@ -1114,12 +1114,21 @@ function layoutTicketPanel() {
   }
 }
 let ticketCarrier = 'Shalom';
+let olvaMode = 'domicilio'; // Olva: 'domicilio' (a la casa) o 'agencia' (el cliente recoge en una agencia Olva)
 let ticketProfiles = [];
+// Olva: campos que se usan en cada tipo de envío (los demás se ocultan y no se imprimen).
+const OLVA_AGENCIA_HIDDEN = ['destination', 'district', 'reference', 'reference2', 'note'];
 
 function ticketData() {
   const data = { carrier: ticketCarrier === 'Otra' ? $('ticket-carrierName').value.trim() : ticketCarrier };
   for (const field of TICKET_FIELDS) data[field] = $(`ticket-${field}`).value;
   for (const field of Object.keys(TICKET_SENDER_FIELDS)) data[field] = $(`ticket-${field}`).value;
+  if (ticketCarrier === 'Olva') {
+    data.olvaMode = olvaMode;
+    // Lo escrito en los campos ocultos se guarda en el formulario (por si se cambia de tipo), pero no se imprime.
+    if (olvaMode === 'agencia') for (const f of OLVA_AGENCIA_HIDDEN) data[f] = '';
+    else data.agent = '';
+  }
   return data;
 }
 
@@ -1163,9 +1172,19 @@ function setTicketCarrier(carrier) {
   $('ticket-carrierName-label').hidden = ticketCarrier !== 'Otra';
   $('ticket-carrier-quick').hidden = ticketCarrier !== 'Otra';
   const shalom = ticketCarrier === 'Shalom';
+  const olva = ticketCarrier === 'Olva';
   if (shalom) shapeForShalom();
+  $('ticket-olvaMode').hidden = !olva;
+  for (const btn of document.querySelectorAll('#ticket-olvaMode button')) btn.classList.toggle('on', btn.dataset.mode === olvaMode);
+  const olvaAgencia = olva && olvaMode === 'agencia';
   for (const id of SHALOM_HIDDEN) $(`ticket-${id}`).closest('label').hidden = shalom;
-  $('ticket-address').closest('label').firstChild.textContent = shalom ? 'Dirección de la agencia (con su referencia) ' : 'Dirección (de la agencia o de la casa) ';
+  if (olva) {
+    $('ticket-agent').closest('label').hidden = !olvaAgencia;
+    for (const id of OLVA_AGENCIA_HIDDEN) $(`ticket-${id}`).closest('label').hidden = olvaAgencia;
+  } else $('ticket-destination').closest('label').hidden = false;
+  $('ticket-agent').closest('label').firstChild.textContent = olva ? 'Nombre de la agencia Olva ' : shalom ? 'Nombre de la agencia (Shalom) ' : 'Nombre de la agencia ';
+  $('ticket-address').closest('label').firstChild.textContent = shalom ? 'Dirección de la agencia (con su referencia) '
+    : olvaAgencia ? 'Dirección de la agencia Olva ' : olva ? 'Dirección de la casa ' : 'Dirección (de la agencia o de la casa) ';
   $('ticket-destination').closest('label').firstChild.textContent = shalom ? 'Destino ' : 'Destino (opcional) ';
   $('ticket-destination').placeholder = shalom ? 'Lima / Cañete / Mala / Mala' : 'LIMA / LIMA / SANTIAGO DE SURCO';
   updateTicketPreview();
@@ -1179,7 +1198,7 @@ function ticketSummary() {
   const add = (label, value) => {
     if (String(value || '').trim()) lines.push(`*${label}:* ${String(value).trim()}`);
   };
-  add('Empresa de envío', data.carrier);
+  add('Empresa de envío', data.olvaMode ? `${data.carrier} (${data.olvaMode === 'agencia' ? 'recojo en agencia' : 'envío a domicilio'})` : data.carrier);
   add('Destinatario', data.name);
   add('DNI', data.dni);
   add('Celular', data.phone);
@@ -1250,6 +1269,8 @@ async function openTicketPanel({ accountId = null, channel = 'WhatsApp', prefill
       + (missing.length ? ` ⚠ Falta: ${missing.join(', ')}.` : '');
   $('ticket-detected').classList.toggle('has-missing', missing.length > 0);
   $('ticket-error').textContent = '';
+  // Olva: recojo en agencia si así se imprimió o si el cliente mandó el nombre de una agencia.
+  olvaMode = prefill.olvaMode === 'agencia' || (!prefill.olvaMode && prefill.agent && !prefill.district && !prefill.reference) ? 'agencia' : 'domicilio';
   if (prefill.carrier && !['Shalom', 'Olva'].includes(prefill.carrier)) {
     $('ticket-carrierName').value = prefill.carrier;
     setTicketCarrier('Otra');
@@ -1295,6 +1316,9 @@ async function submitTicket(pdf) {
 
 for (const btn of document.querySelectorAll('#ticket-carrier button')) {
   btn.addEventListener('click', () => setTicketCarrier(btn.dataset.carrier));
+}
+for (const btn of document.querySelectorAll('#ticket-olvaMode button')) {
+  btn.addEventListener('click', () => { olvaMode = btn.dataset.mode; setTicketCarrier('Olva'); });
 }
 $('ticket-form').addEventListener('input', (e) => {
   e.target.classList.remove('auto');
@@ -3129,11 +3153,14 @@ function pintarAgencias(lugar, marcadasAntes = null) {
       cercana = 0;
     }
   }
-  $('ag-state').textContent = `${agResult.agencias.length} agencia${agResult.agencias.length === 1 ? '' : 's'} en ${agResult.lugar}.${cercana === 0 ? ' La primera queda en la misma calle que el cliente.' : ''} Marca las que quieres mandar (hasta 10).`;
+  const c = agResult.cercanas;
+  $('ag-state').textContent = c
+    ? `No hay agencia Shalom en ${c.nombre} (${c.prov}, ${c.dep})${c.corregido ? ' — así lo entendí' : ''}. Estas son las ${agResult.agencias.length} más cercanas (km en línea recta).${c.varios ? ' Hay varios lugares con ese nombre: escribe también la provincia o el departamento para precisar.' : ''} Marca las que quieres mandar.`
+    : `${agResult.agencias.length} agencia${agResult.agencias.length === 1 ? '' : 's'} en ${agResult.lugar}.${agResult.corregido ? ` (Busqué "${agResult.corregido}")` : ''}${cercana === 0 ? ' La primera queda en la misma calle que el cliente.' : ''} Marca las que quieres mandar (hasta 10).`;
   $('ag-list').replaceChildren(...agResult.agencias.map((a, i) => {
     const row = document.createElement('label');
     row.className = 'ag-row';
-    const check = Object.assign(document.createElement('input'), { type: 'checkbox', checked: marcadasAntes ? marcadasAntes.has(a) : i < 5 });
+    const check = Object.assign(document.createElement('input'), { type: 'checkbox', checked: marcadasAntes ? marcadasAntes.has(a) : i < (c ? 3 : 5) });
     check.dataset.i = String(i);
     check.addEventListener('change', () => {
       if (marcadas().length > 10) check.checked = false;
@@ -3145,6 +3172,7 @@ function pintarAgencias(lugar, marcadasAntes = null) {
     const ubic = String(a.ubicacion || '').split('/').map((x) => x.trim()).filter(Boolean);
     if (ubic.length >= 4) ubic.pop();
     if (ubic.length) text.append(Object.assign(document.createElement('small'), { className: 'ag-ubic', textContent: `🗺️ ${ubic.join(' / ')}` }));
+    if (a.km && c) text.append(Object.assign(document.createElement('small'), { className: 'ag-ubic', textContent: `🚗 A unos ${a.km} km de ${c.nombre}` }));
     text.append(Object.assign(document.createElement('small'), { textContent: `📍 ${a.direccion}` }));
     const kg = (t) => String(t || '').toLowerCase().replace(/\bm3\b/g, 'm³');
     if (a.envia || a.recibe) text.append(Object.assign(document.createElement('small'), { className: 'ag-peso', textContent: `⚖️ ${[a.envia && `Envía ${kg(a.envia)}`, a.recibe && `Recibe ${kg(a.recibe)}`].filter(Boolean).join(' · ')}` }));

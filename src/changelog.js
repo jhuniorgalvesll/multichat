@@ -3,6 +3,13 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.29.0',
+    items: [
+      '🏢 Agencias Shalom en cualquier lugar del Perú: ahora entiende ciudades con otro nombre que su distrito (Puerto Maldonado, Pucallpa…) y nombres mal escritos (Huancabelica). Si el pueblo no tiene agencia Shalom (Lircay, Puquio, Kimbiri…), te muestra al instante las más cercanas con sus kilómetros, y el mensaje para el cliente lo dice.',
+      '📦 Olva con dos tipos de envío: al elegir Olva en el ticket, escoge "Envío a domicilio" (dirección de la casa, distrito y referencias) o "Recojo en agencia" (solo el nombre y la dirección de la agencia Olva). El ticket imprime solo los datos de ese tipo y lo marca bien visible.',
+    ],
+  },
+  {
     version: '1.28.2',
     items: ['🗑️ Menús de WhatsApp completos: en el último mensaje del chat (por ejemplo un PDF), el menú ya no queda cortado abajo. Si no cabe, MultiChat lo sube para que se vea "Eliminar"; si es más alto que la ventana, le pone su propio scroll.'],
   },

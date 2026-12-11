@@ -40,6 +40,11 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.29.0
+
+- **Agencias Shalom en lugares poco buscados**: la búsqueda ya no exige que el nombre sea exactamente el distrito de la ficha. Encuentra "Pucallpa" aunque la ficha diga "Pucallpa Calleria", ciudades capitales con otro nombre que su distrito ("Puerto Maldonado" → Tambopata) y nombres con 1 o 2 letras mal escritas. Si el lugar no tiene agencia Shalom, muestra al instante las 6 más cercanas con la distancia aproximada en línea recta (sin esperar a la página de Shalom), y el mensaje para el cliente dice "En Lircay no hay agencia Shalom; estas son las más cercanas". Los lugares y sus coordenadas vienen del ubigeo del INEI incluido en la app ([ubigeo-peru-aumentado](https://github.com/jmcastagnetto/ubigeo-peru-aumentado), licencia MIT, © 2021 Jesus M. Castagnetto).
+- **Olva: envío a domicilio o recojo en agencia**: al elegir Olva en el ticket aparecen los dos tipos. *Envío a domicilio* muestra e imprime destino, dirección de la casa, distrito, referencias y nota. *Recojo en agencia* muestra e imprime solo el nombre y la dirección de la agencia Olva. La franja "ENVÍO POR: OLVA" indica "A DOMICILIO" o "RECOJO EN AGENCIA", y el mensaje para que el cliente confirme sus datos también lo dice.
+
 ## Novedades v1.28.1 → v1.28.2
 
 - **Menús que se salían de la ventana** (v1.28.2): en pantallas bajas, el menú de un mensaje que está abajo (Responder, Reenviar… Eliminar) no cabía ni arriba ni abajo y WhatsApp lo dejaba cortado. Ahora, al abrir un menú, si se sale por abajo se sube lo necesario, y si es más alto que la ventana tiene su propio scroll. Solo se mueve el menú en la pantalla; no se hace clic en nada.

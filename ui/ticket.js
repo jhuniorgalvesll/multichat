@@ -239,6 +239,8 @@ function renderTicket(container, ticket, baseProfile = {}) {
     const truck = el('span', 't-truck');
     truck.innerHTML = ICONS.truck;
     band.append(truck, el('span', 't-carrier-label', 'ENVÍO POR:'), el('span', 't-carrier-name', ticket.carrier));
+    // Olva: a domicilio o recojo en agencia, bien visible para el que despacha.
+    if (ticket.carrier === 'Olva' && ticket.olvaMode) band.append(el('span', 't-carrier-mode', ticket.olvaMode === 'agencia' ? 'Recojo en agencia' : 'A domicilio'));
     root.append(band);
   }
 
@@ -256,7 +258,19 @@ function renderTicket(container, ticket, baseProfile = {}) {
 
   // Solo se imprime lo que se llenó (cada envío puede ir a agencia o a domicilio).
   const where = el('div', 't-block');
-  where.append(
+  if (ticket.carrier === 'Olva' && ticket.olvaMode === 'agencia') {
+    // Olva, recojo en agencia: solo el nombre y la dirección de la agencia.
+    where.append(field('AGENCIA OLVA:', ticket.agent), field('DIRECCION DE LA AGENCIA:', ticket.address));
+  } else if (ticket.carrier === 'Olva' && ticket.olvaMode === 'domicilio') {
+    where.append(
+      field('DESTINO:', ticket.destination),
+      field('DIRECCION:', ticket.address),
+      field('DISTRITO:', ticket.district),
+      field(ticket.reference2 ? 'REFERENCIA 1:' : 'REFERENCIA:', ticket.reference),
+      field('REFERENCIA 2:', ticket.reference2),
+      field('NOTA:', ticket.note),
+    );
+  } else where.append(
     field('DESTINO:', ticket.destination),
     field('AGENCIA:', ticket.agent),
     field('DIRECCION:', ticket.address),

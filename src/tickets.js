@@ -63,6 +63,13 @@ function sanitizeTicket(input) {
     dni: text(input.dni, 20).replace(/\D/g, '').slice(0, 12),
     orderNumber: text(input.orderNumber, 30).replace(/[^\x20-\x7e]/g, ''),
   };
+  // Olva: envío a domicilio (dirección de la casa y referencias) o recojo en agencia (solo agencia y su dirección).
+  if (ticket.carrier === 'Olva') {
+    ticket.olvaMode = input.olvaMode === 'agencia' ? 'agencia' : 'domicilio';
+    if (ticket.olvaMode === 'agencia') {
+      for (const key of ['destination', 'district', 'reference', 'reference2', 'note']) ticket[key] = '';
+    } else ticket.agent = '';
+  }
   // Datos del remitente cambiados solo para este ticket (si no vienen, se usan los del remitente).
   const overrides = { origin: 40, sender: 80, senderAddress: 120, email: 80, website: 80, storePhone: 40 };
   for (const [key, max] of Object.entries(overrides)) {
@@ -317,7 +324,7 @@ function parseShalomAgency(raw) {
 // Datos que faltan para imprimir el ticket según la empresa de envío.
 function missingFields(data, carrier) {
   const need = carrier === 'Olva'
-    ? [['name', 'nombre'], ['dni', 'DNI'], ['phone', 'celular'], ['address', 'dirección']]
+    ? [['name', 'nombre'], ['dni', 'DNI'], ['phone', 'celular'], ...(data.olvaMode === 'agencia' ? [['agent', 'agencia Olva']] : []), ['address', 'dirección']]
     : [['name', 'nombre'], ['dni', 'DNI'], ['phone', 'celular'], ['agent', 'agencia o destino']];
   // Shalom: con el destino de la ficha oficial ("Lima / Cañete / Mala / Mala") no hace falta el nombre de la agencia.
   const missing = need.filter(([key]) => !data[key] && !(key === 'agent' && data.destination)).map(([, label]) => label);

@@ -287,9 +287,106 @@ function buscarEnIndice(lugar) {
   if (dep) return indice.agencias.filter((a) => norm(a.dep) === n);
   // Provincia o distrito oficial (p. ej. "Huancayo" trae también Sapallanga, El Tambo y Chilca).
   const porUbicacion = indice.agencias.filter((a) => partesUbicacion(a).slice(1).includes(n));
-  const tiene = (t) => new RegExp(`(^| )${n}( |$)`).test(t);
+  const tiene = (t) => new RegExp(`(^| )${n.replace(/[^a-z0-9ñ ]/g, '')}( |$)`).test(t);
+  // Distrito con varias palabras en la ficha ("Pucallpa Calleria", "Pucallpa Yarinacocha").
+  const enParte = indice.agencias.filter((a) => partesUbicacion(a).slice(1).some(tiene));
   const porTexto = indice.agencias.filter((a) => tiene(norm(`${a.nombre} ${a.direccion}`)));
-  return unicas([...porUbicacion, ...porTexto]);
+  return unicas([...porUbicacion, ...enParte, ...porTexto]);
+}
+
+// ---------- Lugares del Perú (ubigeo del INEI) ----------
+// Sirve para entender ciudades que no son el nombre del distrito ("Puerto Maldonado" → Tambopata), errores de
+// tipeo ("Huancabelica") y, si un pueblo no tiene agencia Shalom, mostrar las más cercanas con su distancia.
+let ubigeo = null;
+function cargarUbigeo() {
+  if (ubigeo) return ubigeo;
+  try {
+    const d = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'ubigeo-peru.json'), 'utf8'));
+    ubigeo = d.distritos.map(([dep, prov, dist, capital, lat, lon]) => ({
+      dep, prov, dist, capital, lat, lon, nd: norm(dep), np: norm(prov), nt: norm(dist), nc: norm(capital),
+    }));
+  } catch { ubigeo = []; }
+  return ubigeo;
+}
+
+function distanciaEdicion(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let prev = Array.from({ length: b.length + 1 }, (_v, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+// { nombre, dist, prov, dep, lat, lon, tipo: 'provincia'|'distrito', corregido, varios } o null.
+function lugarPeru(texto) {
+  const n = norm(texto);
+  if (n.length < 3) return null;
+  const filas = cargarUbigeo();
+  const resultado = (f, tipo, nombre, extra = {}) => ({
+    nombre, dist: f.dist, prov: f.prov, dep: f.dep, lat: f.lat, lon: f.lon, tipo, ...extra,
+  });
+  const exacto = (q) => {
+    // Provincia: se toma su capital (el primer distrito de la provincia).
+    const prov = filas.find((f) => f.np === q || `${f.np} ${f.nd}` === q);
+    if (prov) return resultado(prov, 'provincia', prov.prov);
+    const dist = filas.filter((f) => [f.nt, f.nc].some((x) => x === q || `${x} ${f.np}` === q || `${x} ${f.nd}` === q));
+    if (dist.length) return resultado(dist[0], 'distrito', dist[0].nc === q.split(' ')[0] && dist[0].nt !== dist[0].nc ? dist[0].capital : dist[0].dist, { varios: dist.length > 1 });
+    return null;
+  };
+  const directo = exacto(n);
+  if (directo) return directo;
+  // Error de tipeo: 1 letra en nombres de 5+ letras, 2 en nombres de 8+.
+  if (n.length < 5) return null;
+  const max = n.length >= 8 ? 2 : 1;
+  let mejor = null;
+  for (const f of filas) {
+    for (const [x, peso] of [[f.np, 0], [f.nt, 0.1], [f.nc, 0.2]]) {
+      const d = distanciaEdicion(n, x) + peso;
+      if (d <= max + 0.2 && (!mejor || d < mejor.d)) mejor = { d, x };
+    }
+  }
+  if (!mejor) return null;
+  const corregido = exacto(mejor.x);
+  return corregido ? { ...corregido, corregido: true } : null;
+}
+
+// Coordenadas aproximadas de una agencia, por su ubicación oficial "Dep / Prov / Distrito".
+const coordsAgencia = new Map();
+function coordsDe(a) {
+  const clave = String(a.ubicacion || a.dep || '');
+  if (coordsAgencia.has(clave)) return coordsAgencia.get(clave);
+  const [d, p = '', t = ''] = partesUbicacion(a);
+  const nd = d || norm(a.dep);
+  const filas = cargarUbigeo().filter((f) => f.nd === nd || (nd === 'lima' && f.nd === 'callao'));
+  const contiene = (largo, corto) => !!corto && ` ${largo} `.includes(` ${corto} `);
+  const delaProv = filas.filter((f) => f.np === p || contiene(p, f.np) || contiene(f.np, p));
+  // El distrito exacto primero; si no, el nombre más largo contenido ("San Juan de Miraflores", no "Miraflores").
+  const mejorDe = (lista) => lista.find((f) => f.nt === t || f.nc === t)
+    || lista.filter((f) => contiene(t, f.nt) || contiene(t, f.nc)).sort((x, y) => y.nt.length - x.nt.length)[0];
+  const fila = mejorDe(delaProv) || mejorDe(filas) || delaProv[0] || null;
+  const c = fila ? { lat: fila.lat, lon: fila.lon } : null;
+  coordsAgencia.set(clave, c);
+  return c;
+}
+
+function km(a, b) {
+  const rad = (x) => (x * Math.PI) / 180;
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(h));
+}
+
+// Las agencias más cercanas a un lugar sin agencia (en línea recta), con sus kilómetros.
+function cercanas(lugar, cuantas = 6) {
+  cargarIndice();
+  if (!indice) return [];
+  return indice.agencias
+    .map((a) => { const c = coordsDe(a); return c ? { ...a, km: Math.max(1, Math.round(km(lugar, c))) } : null; })
+    .filter(Boolean)
+    .sort((x, y) => x.km - y.km)
+    .slice(0, cuantas);
 }
 
 // { ok: true, lugar, agencias: [{ nombre, direccion, tipo, fuente }] } o { ok: false, error }.
@@ -311,6 +408,32 @@ async function buscar(lugarIn) {
     const result = { ok: true, lugar: nombre, agencias: unicas(deLista).sort((x, y) => orden(x).localeCompare(orden(y))).slice(0, 80) };
     cache.set(key, { at: Date.now(), result });
     return result;
+  }
+  // Ciudad con otro nombre que su distrito ("Puerto Maldonado" → Tambopata) o mal escrita ("Huancabelica").
+  const peru = distrito ? (lugarPeru(`${distrito} lima`) || lugarPeru(`${distrito} callao`) || lugarPeru(distrito)) : lugarPeru(lugar);
+  if (peru && !distrito && norm(peru.nombre) !== key) {
+    // Solo las del mismo departamento ("Chilca Lima" no trae Chilca de Huancayo).
+    const delDep = (l) => (l.some((a) => norm(a.dep) === norm(peru.dep)) ? l.filter((a) => norm(a.dep) === norm(peru.dep)) : l);
+    const otra = [peru.nombre, peru.dist].map((x) => delDep(buscarEnIndice(x))).find((l) => l.length) || [];
+    if (otra.length) {
+      const orden = (x) => norm(String(x.ubicacion || `${x.dep} / ${x.nombre}`));
+      const etiqueta = peru.corregido ? peru.nombre : `${lugar} (${peru.nombre})`;
+      const result = { ok: true, lugar: etiqueta, corregido: peru.corregido ? peru.nombre : '', agencias: unicas(otra).map((a) => ({ ...a, fuente: 'lista' })).sort((x, y) => orden(x).localeCompare(orden(y))).slice(0, 80) };
+      cache.set(key, { at: Date.now(), result });
+      return result;
+    }
+  }
+  // Pueblo sin agencia Shalom: las más cercanas (sin esperar a la página de Shalom).
+  if (peru) {
+    const lista = cercanas(peru).map((a) => ({ ...a, fuente: 'cercana' }));
+    if (lista.length) {
+      const result = {
+        ok: true, lugar: `cerca de ${peru.nombre}`, agencias: lista,
+        cercanas: { nombre: peru.nombre, prov: peru.prov, dep: peru.dep, varios: !!peru.varios, corregido: !!peru.corregido },
+      };
+      cache.set(key, { at: Date.now(), result });
+      return result;
+    }
   }
   const consultas = consultasPara(lugar);
   if (!consultas.length) return { ok: true, lugar: nombre, agencias: [] };
@@ -361,11 +484,15 @@ const hora = (t) => {
 // espacios entre bloques para que en el celular se lea limpio, sin "a km" ni "Cómo llegar".
 function mensaje(lugar, agencias) {
   const nums = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟'];
-  const titulo = String(lugar || '').replace(/\s*\(.*\)$/, '').toLowerCase().replace(/(^|\s)(\S)/g, (_m, e, l) => e + l.toUpperCase()).replace(/ (De|Del|La|Las|Los|El) /g, (m) => m.toLowerCase());
+  // "cerca de Lircay": el pueblo no tiene agencia y se mandan las más cercanas.
+  const m = /^cerca de (.+)$/i.exec(String(lugar || '').trim());
+  const cerca = m ? m[1].replace(/\s*\(.*\)$/, '') : '';
+  const titulo = String(m ? cerca : lugar || '').replace(/\s*\(.*\)$/, '').toLowerCase().replace(/(^|\s)(\S)/g, (_m, e, l) => e + l.toUpperCase()).replace(/ (De|Del|La|Las|Los|El) /g, (m) => m.toLowerCase());
   const limpia = (t) => String(t || '').replace(/\s+([.,])/g, '$1').replace(/\s+/g, ' ').trim();
   const bloques = agencias.map((a, i) => {
     const b = [`${agencias.length > 1 ? `${nums[i] || `${i + 1}.`} ` : ''}*${limpia(a.nombre).toUpperCase()}*`];
     if (a.ubicacion) b.push('', limpia(a.ubicacion));
+    if (cerca && a.km) b.push(`🚗 A unos ${a.km} km de ${cerca} (en línea recta)`);
     b.push('', limpia(a.direccion));
     const pesos = [a.envia && `Envía: ${peso(a.envia)}`, a.recibe && `Recibe: ${peso(a.recibe)}`].filter(Boolean);
     if (a.tipo || pesos.length) b.push('', ...[a.tipo && `🏢 Agencia ${limpia(a.tipo).toLowerCase()}`, ...pesos.map((x) => `⚖️ ${x}`)].filter(Boolean));
@@ -379,7 +506,10 @@ function mensaje(lugar, agencias) {
     if (a.telefono) b.push('', `📞 ${limpia(a.telefono)}`);
     return b.join('\n');
   });
-  return [`📦 *AGENCIAS SHALOM EN ${titulo.toUpperCase()}*`, '', bloques.join('\n\n━━━━━━━━━━━━━━\n\n'), '', '━━━━━━━━━━━━━━', '', '¿En cuál agencia prefieres recoger tu pedido? 😊'].join('\n');
+  const cabeza = cerca
+    ? [`📦 *AGENCIAS SHALOM MÁS CERCANAS A ${titulo.toUpperCase()}*`, '', `En ${titulo} no hay agencia Shalom; estas son las más cercanas:`]
+    : [`📦 *AGENCIAS SHALOM EN ${titulo.toUpperCase()}*`];
+  return [...cabeza, '', bloques.join('\n\n━━━━━━━━━━━━━━\n\n'), '', '━━━━━━━━━━━━━━', '', '¿En cuál agencia prefieres recoger tu pedido? 😊'].join('\n');
 }
 
 // Lugar y dirección dentro del mensaje del cliente ("Av. San Juan Mz A, Santiago de Surco 15058."):
@@ -466,7 +596,7 @@ function estado() {
 
 // ¿Esta búsqueda tardará? (el lugar no está en la lista guardada: se pregunta a Shalom, máx. 8 s)
 function tardara(lugar) {
-  return !buscarEnIndice(String(lugar || '')).length;
+  return !buscarEnIndice(String(lugar || '')).length && !lugarPeru(lugar);
 }
 
 // Departamento y provincia de un destino escrito a mano en el ticket ("Junin / Huancayo / El Tambo",
@@ -503,4 +633,4 @@ function departamentoDe(texto) {
   return dep ? { dep, prov: '' } : null;
 }
 
-module.exports = { departamentoDe, pageScript, ubicacionCorta, peso, hora, buscar, completar, mensaje, lugarDeTexto, consultasPara, distritoLima, porDireccion, tardara, actualizarIndice, estado, buscarEnIndice };
+module.exports = { departamentoDe, pageScript, ubicacionCorta, peso, hora, buscar, completar, mensaje, lugarDeTexto, consultasPara, distritoLima, porDireccion, tardara, actualizarIndice, estado, buscarEnIndice, lugarPeru, cercanas };

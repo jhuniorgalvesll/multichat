@@ -947,6 +947,8 @@ tbody tr:hover { background: var(--tab-hover); }
 .carrier-switch { display: grid; grid-template-columns: 1fr 1fr 1fr; border: 1px solid var(--bar-border); border-radius: 10px; overflow: hidden; }
 .side-panel .carrier-switch button { border: 0; border-radius: 0; padding: 9px; font-weight: 600; color: var(--muted); }
 .side-panel .carrier-switch button.on { background: var(--accent); color: #fff; }
+.carrier-switch.olva-mode { grid-template-columns: 1fr 1fr; margin-top: 6px; }
+.side-panel .carrier-switch.olva-mode button.on { background: #ca8a04; }
 
 .side-panel label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
 .side-panel label.check input { width: auto; }
