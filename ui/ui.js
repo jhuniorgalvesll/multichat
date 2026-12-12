@@ -3087,10 +3087,27 @@ function closeAgencias() {
 function marcadas() {
   return [...document.querySelectorAll('#ag-list input[type=checkbox]:checked')].map((c) => agResult.agencias[Number(c.dataset.i)]);
 }
+const AG_MAX = 30; // agencias por mensaje
 function actualizarBotonAg() {
   const n = agResult && agResult.ok ? marcadas().length : 0;
+  const total = Math.min(AG_MAX, document.querySelectorAll('#ag-list input[type=checkbox]').length);
   $('ag-paste').hidden = !n;
   $('ag-paste').textContent = `💬 Pegar ${n} agencia${n === 1 ? '' : 's'} en el chat`;
+  $('ag-tools').hidden = total < 2;
+  $('ag-all').textContent = n && n >= total ? '✖️ Quitar todas' : `☑️ Seleccionar todas (${total})`;
+}
+// Seleccionar todas / quitar todas (hasta 30 por mensaje).
+$('ag-all').addEventListener('click', () => {
+  const checks = [...document.querySelectorAll('#ag-list input[type=checkbox]')];
+  const total = Math.min(AG_MAX, checks.length);
+  const todas = marcadas().length >= total;
+  checks.forEach((c, i) => { c.checked = !todas && i < AG_MAX; });
+  actualizarBotonAg();
+});
+async function pegarAg(lista) {
+  const r = await api.pegarAgencias(agResult.lugar, lista);
+  if (r && r.ok && !r.copied) closeAgencias();
+  else if (r && r.copied) $('ag-state').textContent = 'Copiado: abre el chat del cliente y pégalo con Ctrl+V.';
 }
 let agTurno = 0;
 // auto = true: búsqueda mientras se escribe (solo en la lista guardada, al instante; no pregunta a Shalom).
@@ -3103,7 +3120,7 @@ async function buscarAgencias(auto = false) {
   if (largo && auto) {
     $('ag-state').textContent = `"${lugar}": sigue escribiendo o pulsa Buscar para preguntar a la página de Shalom (máx. 8 s).`;
     $('ag-list').replaceChildren();
-    $('ag-paste').hidden = true;
+    $('ag-paste').hidden = true; $('ag-tools').hidden = true;
     return;
   }
   $('ag-go').disabled = true;
@@ -3114,7 +3131,7 @@ async function buscarAgencias(auto = false) {
   };
   if (largo) mostrar();
   const reloj = largo ? setInterval(mostrar, 1000) : 0;
-  if (largo) { $('ag-list').replaceChildren(); $('ag-paste').hidden = true; }
+  if (largo) { $('ag-list').replaceChildren(); $('ag-paste').hidden = true; $('ag-tools').hidden = true; }
   const r = await api.buscarAgencias(lugar);
   clearInterval(reloj);
   $('ag-go').disabled = false;
@@ -3131,6 +3148,7 @@ async function buscarAgencias(auto = false) {
   }
 }
 function pintarAgencias(lugar, marcadasAntes = null) {
+  if (!agResult || !agResult.ok || !agResult.agencias.length) { $('ag-list').replaceChildren(); $('ag-paste').hidden = true; $('ag-tools').hidden = true; }
   if (!agResult || !agResult.ok) {
     $('ag-state').textContent = 'No se pudo consultar la página de Shalom. Revisa tu internet e inténtalo de nuevo.';
     return;
@@ -3155,15 +3173,16 @@ function pintarAgencias(lugar, marcadasAntes = null) {
   }
   const c = agResult.cercanas;
   $('ag-state').textContent = c
-    ? `No hay agencia Shalom en ${c.nombre} (${c.prov}, ${c.dep})${c.corregido ? ' — así lo entendí' : ''}. Estas son las ${agResult.agencias.length} más cercanas (km en línea recta).${c.varios ? ' Hay varios lugares con ese nombre: escribe también la provincia o el departamento para precisar.' : ''} Marca las que quieres mandar.`
-    : `${agResult.agencias.length} agencia${agResult.agencias.length === 1 ? '' : 's'} en ${agResult.lugar}.${agResult.corregido ? ` (Busqué "${agResult.corregido}")` : ''}${cercana === 0 ? ' La primera queda en la misma calle que el cliente.' : ''} Marca las que quieres mandar (hasta 10).`;
+    ? `No hay agencia Shalom en ${c.nombre} (${c.prov}, ${c.dep})${c.corregido ? ' — así lo entendí' : ''}. Estas son las ${agResult.agencias.length} más cercanas (km en línea recta).${c.varios ? ' Hay varios lugares con ese nombre: escribe también la provincia o el departamento para precisar.' : ''}`
+    : `${agResult.agencias.length} agencia${agResult.agencias.length === 1 ? '' : 's'} en ${agResult.lugar}.${agResult.corregido ? ` (Busqué "${agResult.corregido}")` : ''}${cercana === 0 ? ' La primera queda en la misma calle que el cliente.' : ''}`;
   $('ag-list').replaceChildren(...agResult.agencias.map((a, i) => {
     const row = document.createElement('label');
     row.className = 'ag-row';
-    const check = Object.assign(document.createElement('input'), { type: 'checkbox', checked: marcadasAntes ? marcadasAntes.has(a) : i < (c ? 3 : 5) });
+    // Ninguna marcada al inicio: tú eliges una, varias o "Seleccionar todas".
+    const check = Object.assign(document.createElement('input'), { type: 'checkbox', checked: marcadasAntes ? marcadasAntes.has(a) : false });
     check.dataset.i = String(i);
     check.addEventListener('change', () => {
-      if (marcadas().length > 10) check.checked = false;
+      if (marcadas().length > AG_MAX) check.checked = false;
       actualizarBotonAg();
     });
     const text = document.createElement('div');
@@ -3181,7 +3200,10 @@ function pintarAgencias(lugar, marcadasAntes = null) {
     if (a.fuente === 'shalom' && marcadasAntes) text.append(Object.assign(document.createElement('span'), { className: 'ag-tipo', textContent: '➕ Encontrada en la página de Shalom' }));
     if (a.fuente === 'direccion' && !a.ubicacion) text.append(Object.assign(document.createElement('span'), { className: 'ag-tipo', textContent: 'Por su dirección' }));
     if (i === 0 && cercana === 0) text.append(Object.assign(document.createElement('span'), { className: 'ag-tipo ag-cerca', textContent: '📍 Cerca de la dirección del cliente' }));
-    row.append(check, text);
+    // Directo: pega solo esta agencia en el chat (tú presionas Enter).
+    const uno = Object.assign(document.createElement('button'), { type: 'button', className: 'ag-uno', textContent: '💬 Enviar', title: 'Pegar solo esta agencia en el chat' });
+    uno.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); pegarAg([a]); });
+    row.append(check, text, uno);
     return row;
   }));
   actualizarBotonAg();
@@ -3193,11 +3215,7 @@ $('ag-lugar').addEventListener('input', () => {
   clearTimeout(agTecleo);
   agTecleo = setTimeout(() => { if ($('ag-lugar').value.trim().length >= 3) buscarAgencias(true); }, 350);
 });
-$('ag-paste').addEventListener('click', async () => {
-  const r = await api.pegarAgencias(agResult.lugar, marcadas());
-  if (r && r.ok && !r.copied) closeAgencias();
-  else if (r && r.copied) $('ag-state').textContent = 'Copiado: abre el chat del cliente y pégalo con Ctrl+V.';
-});
+$('ag-paste').addEventListener('click', () => pegarAg(marcadas()));
 $('ag-close').addEventListener('click', closeAgencias);
 // La ventana de agencias se puede mover arrastrando el título (doble clic la vuelve al centro).
 (() => {

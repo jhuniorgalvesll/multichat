@@ -3293,7 +3293,7 @@ function registerIpc() {
   // Agencias elegidas → mensaje en el chat abierto (el vendedor presiona Enter).
   ipcMain.handle('agencias:pegar', async (_e, lugar, agencias) => {
     if (locked || !Array.isArray(agencias) || !agencias.length) return { ok: false };
-    const texto = shalomagencias.mensaje(String(lugar || ''), agencias.slice(0, 10).map((a) => ({
+    const texto = shalomagencias.mensaje(String(lugar || ''), agencias.slice(0, 30).map((a) => ({
       nombre: String(a.nombre || '').slice(0, 80),
       direccion: String(a.direccion || '').slice(0, 300),
       tipo: String(a.tipo || '').slice(0, 30),

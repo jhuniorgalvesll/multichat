@@ -40,6 +40,10 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.29.1
+
+- **Agencias Shalom más directas**: al buscar, ninguna agencia sale marcada. Cada fila tiene **💬 Enviar** para pegar solo esa agencia en el chat; también puedes marcar una o varias, o pulsar **Seleccionar todas** (hasta 30 por mensaje; el mismo botón las quita). Con una sola agencia el mensaje dice "Agencia Shalom en…" y pregunta si le queda bien. Nada se envía solo: tú presionas Enter.
+
 ## Novedades v1.29.0
 
 - **Agencias Shalom en lugares poco buscados**: la búsqueda ya no exige que el nombre sea exactamente el distrito de la ficha. Encuentra "Pucallpa" aunque la ficha diga "Pucallpa Calleria", ciudades capitales con otro nombre que su distrito ("Puerto Maldonado" → Tambopata) y nombres con 1 o 2 letras mal escritas. Si el lugar no tiene agencia Shalom, muestra al instante las 6 más cercanas con la distancia aproximada en línea recta (sin esperar a la página de Shalom), y el mensaje para el cliente dice "En Lircay no hay agencia Shalom; estas son las más cercanas". Los lugares y sus coordenadas vienen del ubigeo del INEI incluido en la app ([ubigeo-peru-aumentado](https://github.com/jmcastagnetto/ubigeo-peru-aumentado), licencia MIT, © 2021 Jesus M. Castagnetto).

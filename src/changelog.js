@@ -3,6 +3,10 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.29.1',
+    items: ['🏢 Agencias más directas: al buscar ya no sale todo marcado. Cada agencia tiene su botón "💬 Enviar" para mandar solo esa al chat, puedes marcar una o varias, y "Seleccionar todas" las marca todas de un clic (hasta 30). Si mandas una sola, el mensaje dice "Agencia Shalom en…".'],
+  },
+  {
     version: '1.29.0',
     items: [
       '🏢 Agencias Shalom en cualquier lugar del Perú: ahora entiende ciudades con otro nombre que su distrito (Puerto Maldonado, Pucallpa…) y nombres mal escritos (Huancabelica). Si el pueblo no tiene agencia Shalom (Lircay, Puquio, Kimbiri…), te muestra al instante las más cercanas con sus kilómetros, y el mensaje para el cliente lo dice.',

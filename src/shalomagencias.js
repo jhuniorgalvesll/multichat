@@ -508,8 +508,8 @@ function mensaje(lugar, agencias) {
   });
   const cabeza = cerca
     ? [`📦 *AGENCIAS SHALOM MÁS CERCANAS A ${titulo.toUpperCase()}*`, '', `En ${titulo} no hay agencia Shalom; estas son las más cercanas:`]
-    : [`📦 *AGENCIAS SHALOM EN ${titulo.toUpperCase()}*`];
-  return [...cabeza, '', bloques.join('\n\n━━━━━━━━━━━━━━\n\n'), '', '━━━━━━━━━━━━━━', '', '¿En cuál agencia prefieres recoger tu pedido? 😊'].join('\n');
+    : [`📦 *${agencias.length === 1 ? 'AGENCIA' : 'AGENCIAS'} SHALOM EN ${titulo.toUpperCase()}*`];
+  return [...cabeza, '', bloques.join('\n\n━━━━━━━━━━━━━━\n\n'), '', '━━━━━━━━━━━━━━', '', agencias.length === 1 ? '¿Te queda bien esta agencia para recoger tu pedido? 😊' : '¿En cuál agencia prefieres recoger tu pedido? 😊'].join('\n');
 }
 
 // Lugar y dirección dentro del mensaje del cliente ("Av. San Juan Mz A, Santiago de Surco 15058."):
