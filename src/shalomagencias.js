@@ -389,6 +389,10 @@ function cercanas(lugar, cuantas = 6) {
     .slice(0, cuantas);
 }
 
+// Agencia abierta en los últimos 30 días (apareció en la página de Shalom después de la lista anterior).
+const NUEVA_MS = 30 * 24 * 60 * 60 * 1000;
+const marcarNueva = (a) => (a.desde && Date.now() - a.desde < NUEVA_MS ? { ...a, nueva: true } : a);
+
 // { ok: true, lugar, agencias: [{ nombre, direccion, tipo, fuente }] } o { ok: false, error }.
 // Primero la lista guardada en la PC (al instante). Solo si ahí no hay nada se pregunta a la página de Shalom,
 // con 8 segundos como máximo.
@@ -405,7 +409,7 @@ async function buscar(lugarIn) {
   if (deLista.length) {
     // Ordenadas por provincia y distrito (como en la ficha oficial), para que la lista no salga desordenada.
     const orden = (x) => norm(String(x.ubicacion || `${x.dep} / ${x.nombre}`));
-    const result = { ok: true, lugar: nombre, agencias: unicas(deLista).sort((x, y) => orden(x).localeCompare(orden(y))).slice(0, 80) };
+    const result = { ok: true, lugar: nombre, agencias: unicas(deLista).sort((x, y) => orden(x).localeCompare(orden(y))).slice(0, 80).map(marcarNueva) };
     cache.set(key, { at: Date.now(), result });
     return result;
   }
@@ -418,14 +422,14 @@ async function buscar(lugarIn) {
     if (otra.length) {
       const orden = (x) => norm(String(x.ubicacion || `${x.dep} / ${x.nombre}`));
       const etiqueta = peru.corregido ? peru.nombre : `${lugar} (${peru.nombre})`;
-      const result = { ok: true, lugar: etiqueta, corregido: peru.corregido ? peru.nombre : '', agencias: unicas(otra).map((a) => ({ ...a, fuente: 'lista' })).sort((x, y) => orden(x).localeCompare(orden(y))).slice(0, 80) };
+      const result = { ok: true, lugar: etiqueta, corregido: peru.corregido ? peru.nombre : '', agencias: unicas(otra).map((a) => marcarNueva({ ...a, fuente: 'lista' })).sort((x, y) => orden(x).localeCompare(orden(y))).slice(0, 80) };
       cache.set(key, { at: Date.now(), result });
       return result;
     }
   }
   // Pueblo sin agencia Shalom: las más cercanas (sin esperar a la página de Shalom).
   if (peru) {
-    const lista = cercanas(peru).map((a) => ({ ...a, fuente: 'cercana' }));
+    const lista = cercanas(peru).map((a) => marcarNueva({ ...a, fuente: 'cercana' }));
     if (lista.length) {
       const result = {
         ok: true, lugar: `cerca de ${peru.nombre}`, agencias: lista,
@@ -467,7 +471,16 @@ async function completar(lugarIn) {
   const ya = new Set(hit.result.agencias.map(claveAgencia));
   const extra = unicas(Object.values(r.resultado).flat()).filter((a) => !ya.has(claveAgencia(a))).map((a) => ({ ...a, fuente: 'shalom' }));
   hit.result = { ...hit.result, agencias: [...hit.result.agencias, ...extra].slice(0, 80) };
-  return extra;
+  // Agencia recién abierta que todavía no estaba en la lista guardada: se agrega ya (con su departamento),
+  // sin esperar a la actualización completa del día.
+  const dep = departamentoDe(lugar);
+  const enLista = new Set(indice ? indice.agencias.map(claveAgencia) : []);
+  const faltaban = new Set(extra.filter((a) => !enLista.has(claveAgencia(a))).map(claveAgencia));
+  if (faltaban.size && indice && dep && dep.dep) {
+    indice.agencias.push(...extra.filter((a) => faltaban.has(claveAgencia(a))).map(({ fuente, ...a }) => ({ ...a, dep: dep.dep, desde: Date.now() })));
+    guardarIndice();
+  }
+  return extra.map((a) => (faltaban.has(claveAgencia(a)) ? { ...a, nueva: true } : a));
 }
 
 // "HASTA 200 KG / 3 M3" → "hasta 200 kg / 3 m³"
@@ -539,6 +552,7 @@ function lugarDeTexto(texto) {
 // Renueva la lista completa (todas las agencias del Perú, departamento por departamento). Devuelve los cambios
 // respecto a la lista anterior: { nuevas: [...], cerradas: [...] } o null si no se pudo o no hacía falta.
 const claveAgencia = (a) => norm(`${a.nombre}|${a.direccion}`);
+const claveNombre = (a) => norm(`${a.nombre}|${a.dep}`);
 function actualizarIndice({ forzar = false } = {}) {
   cargarIndice();
   if (!forzar && indice && !indice.incluida && Date.now() - indice.at < INDICE_MS) return Promise.resolve(null);
@@ -554,21 +568,26 @@ function actualizarIndice({ forzar = false } = {}) {
     const anterior = indice ? indice.agencias : [];
     // Si la ficha de alguna agencia no se pudo leer esta vez, se conserva la de la lista anterior.
     const previas = new Map(anterior.map((a) => [claveAgencia(a), a]));
+    const porNombre = new Map(anterior.map((a) => [claveNombre(a), a]));
     const nueva = unicas(agencias).map((a) => {
-      const vieja = previas.get(claveAgencia(a));
-      return a.ubicacion || !vieja ? a : { ...vieja, ...a, ubicacion: vieja.ubicacion, envia: vieja.envia, recibe: vieja.recibe, horario: vieja.horario, telefono: vieja.telefono };
+      const vieja = previas.get(claveAgencia(a)) || porNombre.get(claveNombre(a));
+      // `desde`: cuándo apareció por primera vez (para marcarla "🆕 Nueva" por 30 días).
+      const desde = vieja ? vieja.desde : (anterior.length ? Date.now() : undefined);
+      const lista = a.ubicacion || !vieja ? a : { ...vieja, ...a, ubicacion: vieja.ubicacion, envia: vieja.envia, recibe: vieja.recibe, horario: vieja.horario, telefono: vieja.telefono };
+      return desde ? { ...lista, desde } : lista;
     });
     // Lista incompleta (página lenta o sin internet): no se reemplaza, para no "cerrar" agencias que siguen abiertas.
     if (nueva.length < 300 || (anterior.length && nueva.length < anterior.length * 0.85)) {
       ultimoIntento = { at: Date.now(), ok: false, error: `La página de Shalom mostró solo ${nueva.length} agencias` };
       return null;
     }
-    const antes = new Set(anterior.map(claveAgencia));
-    const ahora = new Set(nueva.map(claveAgencia));
+    // Nueva o cerrada según el nombre y el departamento: si Shalom solo corrigió la dirección no es un cambio.
+    const antes = new Set(anterior.map(claveNombre));
+    const ahora = new Set(nueva.map(claveNombre));
     const cambios = anterior.length ? {
       at: Date.now(),
-      nuevas: nueva.filter((a) => !antes.has(claveAgencia(a))),
-      cerradas: anterior.filter((a) => !ahora.has(claveAgencia(a))),
+      nuevas: nueva.filter((a) => !antes.has(claveNombre(a))),
+      cerradas: anterior.filter((a) => !ahora.has(claveNombre(a))),
     } : null;
     indice = { at: Date.now(), agencias: nueva, cambios: cambios && (cambios.nuevas.length || cambios.cerradas.length) ? cambios : (indice && indice.cambios) || null };
     guardarIndice();

@@ -3196,6 +3196,7 @@ function pintarAgencias(lugar, marcadasAntes = null) {
     const kg = (t) => String(t || '').toLowerCase().replace(/\bm3\b/g, 'm³');
     if (a.envia || a.recibe) text.append(Object.assign(document.createElement('small'), { className: 'ag-peso', textContent: `⚖️ ${[a.envia && `Envía ${kg(a.envia)}`, a.recibe && `Recibe ${kg(a.recibe)}`].filter(Boolean).join(' · ')}` }));
     if (Array.isArray(a.horario) && a.horario.length) text.append(Object.assign(document.createElement('small'), { textContent: `🕗 ${a.horario.join(' · ').toLowerCase()}` }));
+    if (a.nueva) text.append(Object.assign(document.createElement('span'), { className: 'ag-tipo ag-nueva', textContent: '🆕 Agencia nueva' }));
     if (a.tipo) text.append(Object.assign(document.createElement('span'), { className: 'ag-tipo', textContent: a.tipo }));
     if (a.fuente === 'shalom' && marcadasAntes) text.append(Object.assign(document.createElement('span'), { className: 'ag-tipo', textContent: '➕ Encontrada en la página de Shalom' }));
     if (a.fuente === 'direccion' && !a.ubicacion) text.append(Object.assign(document.createElement('span'), { className: 'ag-tipo', textContent: 'Por su dirección' }));

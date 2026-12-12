@@ -40,6 +40,10 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.29.2
+
+- **Agencias Shalom siempre al día**: la app ya revisaba la página de Shalom cada 6 horas y renovaba la lista completa una vez al día, avisando agencias nuevas y cerradas. Ahora además: la lista incluida en la app está renovada (508 agencias al 12/12/2026); las agencias abiertas en los últimos 30 días salen con **🆕 Agencia nueva**; un local que aparece en una búsqueda y no estaba en la lista se agrega al momento; si la página de Shalom no responde se reintenta a los 45 minutos (hasta 4 veces); y "nueva" o "cerrada" se decide por el nombre de la agencia y su departamento, así una dirección corregida no se avisa como cierre.
+
 ## Novedades v1.29.1
 
 - **Agencias Shalom más directas**: al buscar, ninguna agencia sale marcada. Cada fila tiene **💬 Enviar** para pegar solo esa agencia en el chat; también puedes marcar una o varias, o pulsar **Seleccionar todas** (hasta 30 por mensaje; el mismo botón las quita). Con una sola agencia el mensaje dice "Agencia Shalom en…" y pregunta si le queda bien. Nada se envía solo: tú presionas Enter.

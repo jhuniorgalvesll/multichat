@@ -1655,6 +1655,7 @@ body.compact .info-bar { font-size: 11px; gap: 8px; }
 .ag-tipo { align-self: flex-start; font-size: 11px; padding: 1px 7px; border-radius: 8px; background: var(--soft, #f3f0fa); color: var(--muted); }
 .ag-row small.ag-ubic { color: var(--text, #1f1633); font-weight: 600; }
 .ag-row small.ag-peso { color: #b91c1c; font-weight: 600; }
+.ag-tipo.ag-nueva { background: #dcfce7; color: #166534; font-weight: 700; }
 .ag-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ag-tools button { padding: 6px 12px; font-weight: 600; }
 .ag-tools small { color: var(--muted); font-size: 12px; }

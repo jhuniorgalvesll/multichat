@@ -2147,9 +2147,17 @@ function checkAutoLock() {
 // ---------- Menús ----------
 
 // ---------- Agencias Shalom: lista completa al día (nuevas y cerradas) ----------
+let reintentosAgencias = 0;
 async function revisarAgenciasShalom(forzar = false) {
   const cambios = await shalomagencias.actualizarIndice({ forzar }).catch(() => null);
-  if (win && !win.isDestroyed()) win.webContents.send('ui:agencias-estado', shalomagencias.estado());
+  const est = shalomagencias.estado();
+  if (win && !win.isDestroyed()) win.webContents.send('ui:agencias-estado', est);
+  // Si la página de Shalom no respondió (internet lento, página caída), se vuelve a intentar en 45 minutos
+  // en vez de esperar 6 horas (máximo 4 reintentos seguidos).
+  if (est && est.fallo && Date.now() - est.fallo.at < 60_000 && reintentosAgencias < 4) {
+    reintentosAgencias += 1;
+    setTimeout(revisarAgenciasShalom, 45 * 60_000);
+  } else if (est && !est.fallo) reintentosAgencias = 0;
   if (!cambios || (!cambios.nuevas.length && !cambios.cerradas.length)) return;
   const partes = [];
   if (cambios.nuevas.length) partes.push(`${cambios.nuevas.length} nueva${cambios.nuevas.length === 1 ? '' : 's'}`);

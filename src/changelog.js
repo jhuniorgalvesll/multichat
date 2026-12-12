@@ -3,6 +3,10 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.29.2',
+    items: ['🏢 Agencias Shalom siempre al día: la lista viene renovada (508 agencias, con 9 locales nuevos como Collasuyo y Huayruropata en Cusco o El Ferrocarril en Santa Anita). Las agencias recién abiertas salen con la etiqueta "🆕 Agencia nueva" por 30 días. Si al buscar aparece un local que aún no estaba en tu lista, se agrega al momento. Si la página de Shalom no responde, se reintenta en 45 minutos en vez de esperar 6 horas. Si Shalom solo corrige la dirección de una agencia, ya no se avisa como cerrada y nueva.'],
+  },
+  {
     version: '1.29.1',
     items: ['🏢 Agencias más directas: al buscar ya no sale todo marcado. Cada agencia tiene su botón "💬 Enviar" para mandar solo esa al chat, puedes marcar una o varias, y "Seleccionar todas" las marca todas de un clic (hasta 30). Si mandas una sola, el mensaje dice "Agencia Shalom en…".'],
   },
