@@ -148,4 +148,15 @@ function recover(parse, day = dayKey(), codeOf = null) {
   return added;
 }
 
-module.exports = { dayKey, read, addPayment, addNotification, addPrint, updatePrint, findPrint, recover, purgeOldDays };
+// N° de operación de un pago (leído de la captura del cliente o escrito a mano), para copiarlo en la boleta.
+function setOperation(at, operation) {
+  const op = String(operation || '').replace(/\D/g, '').slice(0, 14);
+  const data = read();
+  const p = data.payments.find((x) => x.at === at);
+  if (!p) return false;
+  if (op) p.operation = op; else delete p.operation;
+  write(dayKey(), data);
+  return true;
+}
+
+module.exports = { setOperation, dayKey, read, addPayment, addNotification, addPrint, updatePrint, findPrint, recover, purgeOldDays };

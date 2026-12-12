@@ -40,6 +40,11 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.30.0
+
+- **Buscador rápido (Ctrl + K)**: desde cualquier chat (o con la lupa de la barra) se abre una caja donde escribes lo que quieres hacer. Encuentra acciones (nuevo ticket, agencias, pagos de hoy, impresiones, verificar pago, RUC/DNI, ventas, envíos, mapa, ajustes, modo oscuro, no molestar, bloquear…), tus cuentas ("Ir a WhatsApp Ventas"), tus respuestas rápidas (se pegan en el chat; tú presionas Enter), los pagos y tickets de hoy por nombre, DNI, celular o N° de operación, y atajos: "agencias Huancayo" busca agencias de ese lugar; 8 u 11 dígitos consultan el DNI o RUC. Se maneja con ↑ ↓, Enter y Esc.
+- **N° de operación de Yape/Plin para la boleta o factura**: cada pago de Pagos de hoy muestra su N° de operación y se copia con un clic (📋). Si el aviso del celular no lo trae, se guarda solo al verificar la captura del cliente, o se escribe una vez (＋ N° de operación). En el ticket hay *Pago del cliente* (se sugiere el pago cuyo nombre coincide con el destinatario) y *N° de operación* con botón de copiar; el ticket imprime "PAGO: Yape · S/ 50.00 · OP. 12345678". En Impresiones de hoy el N° de operación también se copia con un clic, y se puede buscar.
+
 ## Novedades v1.29.2
 
 - **Agencias Shalom siempre al día**: la app ya revisaba la página de Shalom cada 6 horas y renovaba la lista completa una vez al día, avisando agencias nuevas y cerradas. Ahora además: la lista incluida en la app está renovada (508 agencias al 12/12/2026); las agencias abiertas en los últimos 30 días salen con **🆕 Agencia nueva**; un local que aparece en una búsqueda y no estaba en la lista se agrega al momento; si la página de Shalom no responde se reintenta a los 45 minutos (hasta 4 veces); y "nueva" o "cerrada" se decide por el nombre de la agencia y su departamento, así una dirección corregida no se avisa como cierre.

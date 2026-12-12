@@ -52,6 +52,9 @@
       <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
     </button>
     <div class="bar-sep"></div>
+    <button class="icon-btn" id="pal-btn" title="Buscador rápido · ticket, agencias, pagos, clientes (Ctrl+K)">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    </button>
     <button class="icon-btn has-count" id="pay-btn" title="Pagos de Yape, Plin y BBVA · notificaciones del celular">
       <svg viewBox="0 0 24 24"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 9h-5a3 3 0 0 0 0 6h5a1 1 0 0 0 1-1v-4a1 1 0 0 0-1-1z"/><path d="M16 12h.01"/></svg>
       <span class="count pay-count" id="pay-count" hidden></span>
@@ -286,6 +289,10 @@
           <label>Referencia 2 <input id="ticket-reference2" maxlength="220"></label>
           <label>Nota (por si no lo encuentran) <input id="ticket-note" maxlength="220"></label>
           <label>N° de orden (código de barras, opcional) <input id="ticket-orderNumber" maxlength="30"></label>
+          <div class="row">
+            <label>Pago del cliente <select id="ticket-payAt"></select></label>
+            <label>N° de operación <span class="op-wrap"><input id="ticket-operation" inputmode="numeric" maxlength="14" placeholder="Para la boleta"><button type="button" id="ticket-op-copy" title="Copiar el N° de operación">📋</button></span></label>
+          </div>
           <details class="sender-edit">
             <summary>Datos del remitente (editables para este envío)</summary>
             <div class="row">
@@ -723,6 +730,15 @@
         <button type="button" class="primary" id="ag-paste" hidden>💬 Pegar en el chat</button>
       </div>
     </form>
+  </section>
+
+  <!-- Buscador rápido (Ctrl + K) -->
+  <section class="backdrop pal-backdrop" id="pal-modal" hidden>
+    <div class="card pal-card" role="dialog" aria-label="Buscador rápido">
+      <input id="pal-input" maxlength="80" autocomplete="off" spellcheck="false" placeholder="¿Qué quieres hacer? Ej.: ticket, agencias Huancayo, pagos, María, 20601234567">
+      <div class="pal-list" id="pal-list"></div>
+      <p class="pal-hint">↑ ↓ para elegir · Enter para abrir · Esc para cerrar · <b>Ctrl + K</b> desde cualquier chat</p>
+    </div>
   </section>
 
   <!-- Consulta RUC / DNI en SUNAT (gratis, en la página oficial) -->

@@ -254,6 +254,12 @@ function renderTicket(container, ticket, baseProfile = {}) {
   const phone = el('div', 't-value t-big');
   phone.append(el('b', '', 'CEL: '), formatPhone(ticket.phone));
   who.append(phone);
+  // Pago del cliente con su N° de operación (para la boleta o factura y para ubicar el pago).
+  if (ticket.payInfo || ticket.operation) {
+    const pago = el('div', 't-value t-pago');
+    pago.append(el('b', '', 'PAGO: '), [ticket.payInfo, ticket.operation && `OP. ${ticket.operation}`].filter(Boolean).join(' · '));
+    who.append(pago);
+  }
   root.append(section('DESTINATARIO', ICONS.box, who));
 
   // Solo se imprime lo que se llenó (cada envío puede ir a agencia o a domicilio).

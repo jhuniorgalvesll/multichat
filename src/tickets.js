@@ -62,6 +62,9 @@ function sanitizeTicket(input) {
     note: text(input.note, 220),
     dni: text(input.dni, 20).replace(/\D/g, '').slice(0, 12),
     orderNumber: text(input.orderNumber, 30).replace(/[^\x20-\x7e]/g, ''),
+    // Pago del cliente: "Yape · S/ 50.00" y su N° de operación (para la boleta o factura).
+    payInfo: text(input.payInfo, 40),
+    operation: text(input.operation, 14).replace(/\D/g, ''),
   };
   // Olva: envío a domicilio (dirección de la casa y referencias) o recojo en agencia (solo agencia y su dirección).
   if (ticket.carrier === 'Olva') {

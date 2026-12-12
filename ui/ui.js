@@ -1088,7 +1088,7 @@ const TICKET_PANEL_COMPACT = 430;
 const WIDE_SCREEN = 1500;
 const TICKET_FIELDS = [
   'profileId', 'channel', 'name', 'dni', 'phone', 'destination', 'agent', 'address', 'district',
-  'reference', 'reference2', 'note', 'orderNumber',
+  'reference', 'reference2', 'note', 'orderNumber', 'operation',
 ];
 // Datos del remitente editables en cada ticket → campo del remitente del que se llenan.
 const TICKET_SENDER_FIELDS = {
@@ -1123,6 +1123,7 @@ function ticketData() {
   const data = { carrier: ticketCarrier === 'Otra' ? $('ticket-carrierName').value.trim() : ticketCarrier };
   for (const field of TICKET_FIELDS) data[field] = $(`ticket-${field}`).value;
   for (const field of Object.keys(TICKET_SENDER_FIELDS)) data[field] = $(`ticket-${field}`).value;
+  data.payInfo = ticketPayInfo();
   if (ticketCarrier === 'Olva') {
     data.olvaMode = olvaMode;
     // Lo escrito en los campos ocultos se guarda en el formulario (por si se cambia de tipo), pero no se imprime.
@@ -1132,6 +1133,59 @@ function ticketData() {
   return data;
 }
 
+
+// ---------- Pago del cliente en el ticket (con su N° de operación, para la boleta o factura) ----------
+let ticketPays = [];
+let ticketPayTocado = false; // el usuario eligió el pago a mano: ya no se cambia solo
+let ticketPayGuardado = ''; // "Yape · S/ 50.00" de un ticket ya impreso que se está corrigiendo
+const payTexto = (p) => `${p.app} · S/ ${p.amount.toFixed(2)}`;
+function ticketPayInfo() {
+  const v = $('ticket-payAt').value;
+  if (v === 'guardado') return ticketPayGuardado;
+  const p = ticketPays.find((x) => String(x.at) === v);
+  return p ? payTexto(p) : '';
+}
+async function cargarPagosTicket(prefill = {}) {
+  ticketPays = await api.payForTicket($('ticket-name').value).catch(() => []);
+  ticketPayGuardado = prefill.payInfo || '';
+  const opts = [new Option('— Sin pago —', '')];
+  if (ticketPayGuardado) opts.push(new Option(`${ticketPayGuardado} (de este ticket)`, 'guardado'));
+  for (const p of ticketPays) opts.push(new Option(`${payTexto(p)} · ${p.name} · ${hhmm(p.at)}${p.operation ? ` · Op. ${p.operation}` : ''}`, String(p.at)));
+  $('ticket-payAt').replaceChildren(...opts);
+  if (ticketPayGuardado) $('ticket-payAt').value = 'guardado';
+  else if (ticketPays[0] && ticketPays[0].score > 0) elegirPagoTicket(ticketPays[0]);
+}
+function elegirPagoTicket(p) {
+  $('ticket-payAt').value = p ? String(p.at) : '';
+  if (p && p.operation) $('ticket-operation').value = p.operation;
+  updateTicketPreview();
+}
+$('ticket-payAt').addEventListener('change', () => {
+  ticketPayTocado = true;
+  const p = ticketPays.find((x) => String(x.at) === $('ticket-payAt').value);
+  if (p) $('ticket-operation').value = p.operation || '';
+  else if (!$('ticket-payAt').value) $('ticket-operation').value = '';
+  updateTicketPreview();
+});
+// Al escribir el nombre del destinatario se sugiere su pago (si no se eligió uno a mano).
+$('ticket-name').addEventListener('change', async () => {
+  if (ticketPayTocado || $('ticket-payAt').value) return;
+  ticketPays = await api.payForTicket($('ticket-name').value).catch(() => ticketPays);
+  if (ticketPays[0] && ticketPays[0].score > 0) elegirPagoTicket(ticketPays[0]);
+});
+// El N° de operación escrito a mano también queda guardado en el pago (para copiarlo después en la boleta).
+$('ticket-operation').addEventListener('change', () => {
+  const p = ticketPays.find((x) => String(x.at) === $('ticket-payAt').value);
+  const op = $('ticket-operation').value.replace(/\D/g, '');
+  if (p && op && op !== p.operation) { p.operation = op; api.paySetOperation(p.at, op); }
+});
+$('ticket-op-copy').addEventListener('click', () => {
+  const op = $('ticket-operation').value.replace(/\D/g, '');
+  if (!op) return;
+  navigator.clipboard.writeText(op);
+  $('ticket-op-copy').textContent = '✓';
+  setTimeout(() => { $('ticket-op-copy').textContent = '📋'; }, 1500);
+});
 
 function fillSenderFields() {
   const profile = ticketProfiles.find((p) => p.id === $('ticket-profileId').value) || ticketProfiles[0] || {};
@@ -1261,6 +1315,8 @@ async function openTicketPanel({ accountId = null, channel = 'WhatsApp', prefill
   // Al corregir un ticket ya impreso se respetan también los datos del remitente que tenía.
   if (editPrint) for (const field of Object.keys(TICKET_SENDER_FIELDS)) if (typeof prefill[field] === 'string') $(`ticket-${field}`).value = prefill[field];
   $('ticket-channel').value = channel;
+  ticketPayTocado = false;
+  await cargarPagosTicket(editPrint ? prefill : {});
   const detected = Object.keys(prefill).filter((k) => TICKET_LABELS[k] && prefill[k]).map((k) => TICKET_LABELS[k]);
   $('ticket-detected').hidden = !detected.length && !missing.length && !editPrint;
   $('ticket-detected').textContent = editPrint
@@ -1758,12 +1814,22 @@ async function loadPrints() {
   $('prints-list').replaceChildren(...(data.list.length ? data.list.map((p) => {
     const row = document.createElement('div');
     row.className = 'print-row';
-    row.dataset.search = [p.name, p.dni, p.phone, p.orderNumber, p.place, p.carrier].join(' ');
+    row.dataset.search = [p.name, p.dni, p.phone, p.orderNumber, p.place, p.carrier, p.operation].join(' ');
     const badge = Object.assign(document.createElement('span'), { className: `print-carrier ${String(p.carrier).toLowerCase()}`, textContent: p.carrier });
     const info = Object.assign(document.createElement('div'), { className: 'pay-who', textContent: p.name });
     info.append(Object.assign(document.createElement('small'), {
       textContent: `${hhmm(p.at)}${p.edited ? ' · corregido' : ''}${p.pdf ? ' · PDF' : ''}${p.place ? ` · ${p.place}` : ''}${p.orderNumber ? ` · N° ${p.orderNumber}` : ''}`,
     }));
+    if (p.operation) {
+      const op = Object.assign(document.createElement('button'), { type: 'button', className: 'pay-op', textContent: `${p.payInfo ? `${p.payInfo} · ` : ''}N° op. ${p.operation} 📋` });
+      op.title = 'Copiar el N° de operación (para la boleta o factura)';
+      op.addEventListener('click', async () => {
+        await navigator.clipboard.writeText(p.operation).catch(() => {});
+        op.textContent = `✓ Copiado ${p.operation}`;
+        setTimeout(() => { op.textContent = `${p.payInfo ? `${p.payInfo} · ` : ''}N° op. ${p.operation} 📋`; }, 1500);
+      });
+      info.append(op);
+    }
     const edit = Object.assign(document.createElement('button'), { type: 'button', className: 'drawer-btn small', textContent: '✏️ Editar', title: 'Corregir algún dato y volver a imprimir' });
     edit.addEventListener('click', async () => {
       const saved = await api.getPrint(p.id);
@@ -2267,6 +2333,7 @@ async function loadPayments() {
     const when = document.createElement('small');
     when.textContent = `${p.label} · ${hhmm(p.at)}${p.code ? ` · Cód. ${p.code}` : ''}`;
     who.append(when);
+    who.append(filaOperacion(p));
     if (p.repeated) {
       const warn = Object.assign(document.createElement('span'), { className: 'pay-repeated', textContent: '⚠ repetido' });
       warn.title = 'Mismo nombre y monto hace menos de 15 minutos: revisa que no sea la misma captura o un doble pago.';
@@ -2325,6 +2392,47 @@ async function loadPayments() {
 
   $('pay-count').hidden = !data.today.length;
   $('pay-count').textContent = data.today.length;
+}
+
+// N° de operación del pago: clic para copiarlo (boleta o factura). Si el aviso no lo trajo, se escribe una vez
+// (o se guarda solo al verificar la captura del cliente).
+function filaOperacion(p) {
+  const box = Object.assign(document.createElement('small'), { className: 'pay-op-row' });
+  const pintar = () => {
+    box.replaceChildren();
+    if (p.operation) {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pay-op', textContent: `N° op. ${p.operation} 📋` });
+      b.title = 'Copiar el N° de operación (para la boleta o factura)';
+      b.addEventListener('click', async () => {
+        await navigator.clipboard.writeText(p.operation).catch(() => {});
+        b.textContent = `✓ Copiado ${p.operation}`;
+        setTimeout(() => { b.textContent = `N° op. ${p.operation} 📋`; }, 1500);
+      });
+      const edit = Object.assign(document.createElement('button'), { type: 'button', className: 'link-btn pay-op-add', textContent: '✏️' });
+      edit.title = 'Corregir el N° de operación';
+      edit.addEventListener('click', () => escribir());
+      box.append(b, ' ', edit);
+    } else {
+      const add = Object.assign(document.createElement('button'), { type: 'button', className: 'link-btn pay-op-add', textContent: '＋ N° de operación' });
+      add.title = 'Escríbelo una vez (de tu app Yape o de la captura del cliente) y luego lo copias en 1 clic';
+      add.addEventListener('click', () => escribir());
+      box.append(add);
+    }
+  };
+  const escribir = () => {
+    const input = Object.assign(document.createElement('input'), { className: 'pay-op-input', inputmode: 'numeric', maxLength: 14, value: p.operation || '', placeholder: 'N° de operación' });
+    const guardar = async () => {
+      const op = input.value.replace(/\D/g, '');
+      if (op !== (p.operation || '')) { await api.paySetOperation(p.at, op); p.operation = op; }
+      pintar();
+    };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); guardar(); } if (e.key === 'Escape') pintar(); });
+    input.addEventListener('blur', guardar);
+    box.replaceChildren(input);
+    input.focus();
+  };
+  pintar();
+  return box;
 }
 
 for (const [id, key] of [['opt-alerts', 'alerts'], ['opt-voice', 'voice'], ['opt-readall', 'readAll'], ['opt-awake', 'keepAwake']]) {
@@ -3530,3 +3638,146 @@ $('guia-edit-save').addEventListener('click', async () => {
   cerrarEditorGuia();
   pintarGuia();
 });
+
+// ---------- Buscador rápido (Ctrl + K) ----------
+// Se escribe lo que se quiere hacer y Enter: abre la ventana, va a la cuenta, pega una respuesta rápida, copia el
+// N° de operación de un pago… Todo lo que pega queda en el chat para que tú presiones Enter.
+let palOpen = false;
+let palDatos = { cuentas: [], plantillas: [], pagos: [], impresiones: [] };
+let palItems = [];
+let palSel = 0;
+const palNorm = (s) => sinTildes(s).replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim();
+const palHaz = (id) => () => api.settingsDo(id);
+const PAL_COMANDOS = [
+  ['🖨', 'Nuevo ticket de envío', 'imprimir etiqueta shalom olva envio', () => openTicketPanel({})],
+  ['🏢', 'Agencias Shalom', 'buscar agencia lugar', () => openAgencias()],
+  ['💰', 'Pagos de hoy', 'yape plin cobros dinero caja', () => openDrawer('pay')],
+  ['🧾', 'Impresiones de hoy', 'tickets impresos reimprimir', () => openDrawer('prints')],
+  ['🛡️', 'Verificar pago (captura del cliente)', 'comprobante yape falso verificar', palHaz('verifyPayment')],
+  ['🔎', 'Consultar RUC o DNI', 'sunat ruc dni factura boleta', palHaz('rucSunat')],
+  ['📈', 'Ventas', 'registrar venta resumen', palHaz('sales')],
+  ['📦', 'Envíos pendientes', 'rastrear despacho seguimiento', palHaz('shipments')],
+  ['🗺️', 'Mapa de tus ventas', 'departamentos mapa', palHaz('mapaVentas')],
+  ['🎓', 'Modo vendedor nuevo (guía)', 'pasos guia vendedor', palHaz('guia')],
+  ['🎨', 'Creador de estados y ofertas', 'flyer imagen oferta estado', palHaz('flyer')],
+  ['✨', 'Asistente con IA', 'ia respuesta sugerir', palHaz('assistant')],
+  ['⏰', 'Recordatorios', 'recordar alarma', palHaz('remindersList')],
+  ['💬', 'Administrar respuestas rápidas', 'plantillas mensajes', palHaz('templates')],
+  ['📋', 'Formularios de envío', 'pedir datos formulario', palHaz('forms')],
+  ['🏷️', 'Remitentes de tickets', 'empresa logo remitente', palHaz('ticketProfiles')],
+  ['⚙️', 'Configuración', 'ajustes opciones settings', () => openDrawer('settings')],
+  ['🌙', 'Cambiar modo claro / oscuro', 'tema oscuro claro noche', palHaz('themeToggle')],
+  ['🔕', 'No molestar (activar / quitar)', 'silencio sonido', palHaz('dndToggle')],
+  ['🔒', 'Bloquear MultiChat', 'contraseña bloquear', palHaz('lockNow')],
+  ['🔄', 'Buscar actualizaciones', 'version actualizar', palHaz('checkUpdates')],
+  ['ℹ️', 'Novedades y acerca de', 'novedades version acerca', () => openDrawer('about')],
+].map(([ico, label, extra, run]) => ({ ico, label, grupo: 'Acción', clave: palNorm(`${label} ${extra}`), run }));
+
+async function abrirPaleta() {
+  if (state.locked || passwordMode) return;
+  if (palOpen) { $('pal-input').select(); return; }
+  closeCoffee();
+  if (drawerOpen) closeDrawer();
+  if (agOpen) closeAgencias();
+  palOpen = true;
+  $('pal-modal').hidden = false;
+  api.setOverlay(true);
+  $('pal-input').value = '';
+  $('pal-input').placeholder = '¿Qué quieres hacer? Ej.: ticket, agencias Huancayo, pagos, María, 20601234567';
+  palSel = 0;
+  pintarPaleta();
+  setTimeout(() => $('pal-input').focus(), 30);
+  const [cuentas, plantillas, pagos, impresiones] = await Promise.all([
+    api.paletteAccounts().catch(() => []), api.getTemplates().catch(() => []),
+    api.paymentsState().then((d) => d.today || []).catch(() => []), api.printsState().then((d) => d.list || []).catch(() => []),
+  ]);
+  palDatos = { cuentas, plantillas, pagos, impresiones };
+  if (palOpen) pintarPaleta();
+}
+function cerrarPaleta() {
+  if (!palOpen) return;
+  palOpen = false;
+  $('pal-modal').hidden = true;
+  api.setOverlay(false);
+}
+async function copiarTexto(t) {
+  await navigator.clipboard.writeText(t).catch(() => {});
+}
+function itemsPaleta(q) {
+  const n = palNorm(q);
+  const palabras = n.split(' ').filter(Boolean);
+  const coincide = (clave) => palabras.every((w) => clave.includes(w));
+  const items = [];
+  const digitos = q.replace(/\D/g, '');
+  // Atajos con lo escrito: "agencias Huancayo", un RUC (11 dígitos) o DNI (8 dígitos).
+  const lugar = /^(agencias?|shalom|agencia shalom)\s+(.{3,})$/i.exec(q.trim());
+  if (lugar) items.push({ ico: '🏢', label: `Agencias Shalom en ${lugar[2]}`, grupo: 'Buscar', run: () => openAgencias(lugar[2]) });
+  if (/^\d{8}$|^\d{11}$/.test(q.trim())) {
+    items.push({ ico: '🔎', label: `Consultar ${digitos.length === 11 ? 'RUC' : 'DNI'} ${digitos}`, grupo: 'SUNAT', run: () => { api.settingsDo('rucSunat'); setTimeout(() => { $('ruc-num').value = digitos; $('ruc-form').requestSubmit(); }, 150); } });
+  }
+  if (!palabras.length) return [...items, ...PAL_COMANDOS.slice(0, 8)];
+  for (const c of PAL_COMANDOS) if (coincide(c.clave)) items.push(c);
+  for (const a of palDatos.cuentas) {
+    if (coincide(palNorm(`${a.name} ${a.service} ir cuenta`))) items.push({ ico: '💬', label: `Ir a ${a.name}`, grupo: 'Cuenta', run: () => api.select(a.id) });
+  }
+  palDatos.plantillas.forEach((t, i) => {
+    if (coincide(palNorm(`${t.title} ${t.text} respuesta`))) items.push({ ico: '⚡', label: t.title, sub: String(t.text).replace(/\s+/g, ' ').slice(0, 60), grupo: 'Pegar en el chat', run: () => api.templateInsert(i) });
+  });
+  for (const p of palDatos.pagos.slice().reverse()) {
+    const clave = palNorm(`${p.name} ${p.app} pago ${p.amount} ${p.amount.toFixed(2)} ${p.operation || ''} ${p.code || ''}`);
+    if (!coincide(clave) && !(digitos.length >= 4 && String(p.operation || '').includes(digitos))) continue;
+    items.push(p.operation
+      ? { ico: '📋', label: `${p.name} · ${p.app === 'BBVA' ? 'Plin' : p.app} S/ ${p.amount.toFixed(2)}`, sub: `copiar N° op. ${p.operation}`, grupo: `Pago ${hhmm(p.at)}`, run: () => copiarTexto(p.operation), aviso: `✓ Copiado el N° de operación ${p.operation}` }
+      : { ico: '💰', label: `${p.name} · ${p.app === 'BBVA' ? 'Plin' : p.app} S/ ${p.amount.toFixed(2)}`, sub: 'ver en Pagos de hoy', grupo: `Pago ${hhmm(p.at)}`, run: () => openDrawer('pay') });
+  }
+  for (const p of palDatos.impresiones) {
+    if (!coincide(palNorm(`${p.name} ${p.dni} ${p.phone} ${p.place} ${p.carrier} ${p.orderNumber || ''} ${p.operation || ''} ticket`))) continue;
+    items.push({ ico: '🧾', label: `${p.name} · ${p.carrier}`, sub: p.place, grupo: `Ticket ${hhmm(p.at)}`, run: async () => {
+      const saved = await api.getPrint(p.id);
+      if (saved) openTicketPanel({ channel: saved.ticket.channel || 'WhatsApp', prefill: saved.ticket, editPrint: { id: saved.id, at: saved.at } });
+    } });
+  }
+  return items.slice(0, 40);
+}
+function pintarPaleta() {
+  palItems = itemsPaleta($('pal-input').value);
+  palSel = Math.min(palSel, Math.max(0, palItems.length - 1));
+  $('pal-list').replaceChildren(...(palItems.length ? palItems.map((it, i) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: `pal-item${i === palSel ? ' on' : ''}` });
+    const txt = Object.assign(document.createElement('span'), { className: 'pal-txt', textContent: it.label });
+    if (it.sub) txt.append(Object.assign(document.createElement('small'), { textContent: it.sub }));
+    b.append(Object.assign(document.createElement('span'), { className: 'pal-ico', textContent: it.ico }), txt, Object.assign(document.createElement('span'), { className: 'pal-grupo', textContent: it.grupo }));
+    b.addEventListener('mousemove', () => { if (palSel !== i) { palSel = i; marcarPaleta(); } });
+    b.addEventListener('click', () => ejecutarPaleta(i));
+    return b;
+  }) : [Object.assign(document.createElement('p'), { className: 'pal-hint', textContent: 'Nada con ese nombre. Prueba: ticket, agencias Huancayo, pagos, el nombre de un cliente o un RUC.' })]));
+}
+function marcarPaleta() {
+  [...$('pal-list').children].forEach((el, i) => el.classList.toggle('on', i === palSel));
+  const el = $('pal-list').children[palSel];
+  if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+}
+async function ejecutarPaleta(i) {
+  const it = palItems[i];
+  if (!it) return;
+  if (it.aviso) {
+    await it.run();
+    $('pal-input').value = '';
+    $('pal-input').placeholder = it.aviso;
+    pintarPaleta();
+    setTimeout(cerrarPaleta, 900);
+    return;
+  }
+  cerrarPaleta();
+  it.run();
+}
+$('pal-input').addEventListener('input', () => { palSel = 0; pintarPaleta(); });
+$('pal-input').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); palSel = Math.min(palItems.length - 1, palSel + 1); marcarPaleta(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); palSel = Math.max(0, palSel - 1); marcarPaleta(); }
+  else if (e.key === 'Enter') { e.preventDefault(); ejecutarPaleta(palSel); }
+  else if (e.key === 'Escape') { e.preventDefault(); cerrarPaleta(); }
+});
+$('pal-modal').addEventListener('click', (e) => { if (e.target === $('pal-modal')) cerrarPaleta(); });
+api.onPalette(() => (palOpen ? cerrarPaleta() : abrirPaleta()));
+$('pal-btn').addEventListener('click', () => (palOpen ? cerrarPaleta() : abrirPaleta()));

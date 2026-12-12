@@ -1623,6 +1623,8 @@ function printsState() {
       orderNumber: ticket.orderNumber,
       dni: ticket.dni || '',
       phone: ticket.phone || '',
+      operation: ticket.operation || '',
+      payInfo: ticket.payInfo || '',
     })),
   };
 }
@@ -3020,6 +3022,11 @@ function handleShortcut(event, input) {
     showQuickMenu();
   } else if (key === 'p') {
     openTicketFromSelection();
+  } else if (key === 'k' && !input.shift && !input.alt) {
+    // Buscador rápido: escribir lo que se quiere hacer ("ticket", "agencias Huancayo", "pagos"…).
+    showWindow();
+    win.webContents.focus();
+    win.webContents.send('ui:palette');
   } else if (key === '=' || key === '+') {
     stepZoom(1);
   } else if (key === '-') {
@@ -3126,6 +3133,23 @@ function registerIpc() {
   ipcMain.handle('ticket:profiles', () => (locked ? [] : store.get().ticketProfiles.map(ticketProfileView)));
   ipcMain.handle('ticket:save-profiles', (_e, list) => (locked ? { ok: false } : saveTicketProfiles(list)));
   ipcMain.handle('ticket:pick-image', (_e, kind) => (locked ? null : pickTicketImage(kind)));
+  ipcMain.handle('templates:insert', (_e, i) => {
+    const t = store.get().templates[Number(i)];
+    if (locked || !t) return false;
+    insertTemplate(t);
+    return true;
+  });
+  ipcMain.handle('palette:accounts', () => (locked ? [] : openAccounts().map((a) => ({ id: a.id, name: a.name, service: a.service }))));
+  ipcMain.handle('pay:set-operation', (_e, at, op) => (locked ? false : paylog.setOperation(Number(at), op)));
+  // Pagos de hoy para el ticket: el más parecido al destinatario (o al chat del pago) primero.
+  ipcMain.handle('pay:for-ticket', (_e, name) => {
+    if (locked) return [];
+    const nombre = String(name || '');
+    return paylog.read().payments.map((p) => ({
+      at: p.at, app: p.app === 'BBVA' ? 'Plin' : p.app, name: p.name, amount: p.amount, operation: p.operation || '',
+      score: nombre ? Math.max(paymatch.score(p.name, nombre), p.chat ? paymatch.score(p.name, p.chat.title) && paymatch.score(nombre, p.chat.title) : 0) : 0,
+    })).sort((a, b) => b.score - a.score || b.at - a.at);
+  });
   ipcMain.handle('ticket:print', (_e, ticket, options) => (locked ? { ok: false } : printTicket(ticket, { pdf: Boolean(options && options.pdf), printer: options && options.printer, editId: options && options.editId })));
   ipcMain.handle('prints:get', (_e, id) => {
     if (locked) return null;
@@ -3501,7 +3525,7 @@ async function paymentsState() {
     windows: process.platform === 'win32',
     phoneLink: { running: await payments.phoneLinkRunning(), dbFound, lastAt: lastPhoneAt, watching: Boolean(paymentWatcher && paymentWatcher.running) },
     today: log.payments.map((p) => ({
-      app: p.app, label: payLabel(p), name: p.name, amount: p.amount, at: p.at, repeated: Boolean(p.repeated), code: p.code || '',
+      app: p.app, label: payLabel(p), name: p.name, amount: p.amount, at: p.at, repeated: Boolean(p.repeated), code: p.code || '', operation: p.operation || '',
       chat: p.chat && findAccount(p.chat.accountId) ? { title: p.chat.title, account: findAccount(p.chat.accountId).name, why: p.chat.why } : null,
     })),
     total: log.payments.reduce((t, p) => t + p.amount, 0),
@@ -3554,6 +3578,11 @@ function paymentsForReceipt(info) {
 
 function sendVerifyResult(info, extra = {}) {
   const result = verify.match(info, paymentsForReceipt(info));
+  // Pago confirmado con la captura del cliente: su N° de operación queda guardado para la boleta y el ticket.
+  if (result.status === 'confirmed' && info.operation && result.matches.length === 1 && !result.matches[0].operation) {
+    paylog.setOperation(result.matches[0].at, info.operation);
+    result.matches[0] = { ...result.matches[0], operation: info.operation };
+  }
   win.webContents.send('ui:verify', {
     ...result,
     info,

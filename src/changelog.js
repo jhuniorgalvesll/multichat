@@ -3,6 +3,13 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.30.0',
+    items: [
+      '🔍 Buscador rápido (Ctrl + K): desde cualquier chat presiona Ctrl + K y escribe lo que quieres: "ticket", "agencias Huancayo", "pagos", el nombre de un cliente, una respuesta rápida, una cuenta o un RUC/DNI. Enter y listo. También con la lupa de la barra.',
+      '🧾 N° de operación para la boleta o factura: en Pagos de hoy cada pago muestra su N° de operación y se copia con un clic. Se guarda solo al verificar la captura del cliente, o lo escribes una vez. En el ticket eliges el pago del cliente (se sugiere solo por su nombre) y se imprime "PAGO: Yape · S/ 50.00 · OP. 12345678". También se copia desde Impresiones de hoy y desde el buscador (escribe parte del número).',
+    ],
+  },
+  {
     version: '1.29.2',
     items: ['🏢 Agencias Shalom siempre al día: la lista viene renovada (508 agencias, con 9 locales nuevos como Collasuyo y Huayruropata en Cusco o El Ferrocarril en Santa Anita). Las agencias recién abiertas salen con la etiqueta "🆕 Agencia nueva" por 30 días. Si al buscar aparece un local que aún no estaba en tu lista, se agrega al momento. Si la página de Shalom no responde, se reintenta en 45 minutos en vez de esperar 6 horas. Si Shalom solo corrige la dirección de una agencia, ya no se avisa como cerrada y nueva.'],
   },

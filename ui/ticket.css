@@ -60,6 +60,7 @@
 .t-truck svg { display: block; width: 7mm; height: 7mm; }
 .t-carrier-label { font-size: 8pt; font-weight: 700; }
 .t-carrier-name { font-size: 14pt; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.t-pago { font-size: 8.4pt; margin-top: 0.6mm; }
 .t-carrier-mode { font-size: 8pt; font-weight: 800; padding: 0.4mm 1.2mm; border: 0.3mm solid #fff; border-radius: 1mm; text-transform: uppercase; }
 
 .t-card { margin-top: 1.6mm; border: 0.35mm solid #000; border-radius: 1.6mm; overflow: hidden; }
