@@ -3,6 +3,10 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.37.1',
+    items: ['🪟 Shalom Pro como ventana emergente encima de MultiChat: aparece al presionar "📦 Registrar en Shalom Pro" o al imprimir un ticket Shalom, y se oculta sola 20 segundos después de registrar el envío (o al pegar el mensaje en el chat del cliente). La ✕ también la oculta; la sesión queda abierta para la próxima vez.'],
+  },
+  {
     version: '1.37.0',
     items: [
       '🔒 Shalom Pro cierra la sesión tras 15 minutos sin uso (seguridad de Shalom): MultiChat te avisa y, cuando vuelves a entrar, sigue el registro desde "Registra" y vuelve a poner origen, destino y DNI.',

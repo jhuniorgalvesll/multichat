@@ -40,6 +40,10 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.37.1
+
+- **Shalom Pro como ventana emergente**: se abre centrada encima de MultiChat (ya no como pestaña) al presionar *📦 Registrar en Shalom Pro* o al imprimir un ticket Shalom, y **se oculta sola** 20 segundos después de que el envío queda registrado (tiempo para descargar el rótulo) o al pegar el mensaje en el chat del cliente. La ✕ la oculta sin cerrar la sesión, así la próxima vez aparece al instante.
+
 ## Novedades v1.37.0
 
 - **Sesión de Shalom Pro cerrada por seguridad**: Shalom Pro cierra la sesión después de ~15 minutos sin uso; MultiChat lo respeta (no la mantiene abierta a la fuerza). Si pasa en medio de un registro, aparece el aviso *🔒 Shalom Pro cerró la sesión*; al volver a entrar, MultiChat abre *Registra* otra vez y vuelve a poner origen, destino y DNI.

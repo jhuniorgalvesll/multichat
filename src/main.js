@@ -3913,8 +3913,13 @@ function abrirVentanaPro() {
   }
   const ses = session.fromPartition(particionPro());
   setupSession(ses);
+  // Ventana emergente encima de MultiChat (centrada sobre ella), del tamaño justo para el registro.
+  const b = win && !win.isDestroyed() ? win.getBounds() : { x: 0, y: 0, width: 1280, height: 900 };
+  const ancho = Math.min(1120, Math.max(760, b.width - 80));
+  const alto = Math.min(820, Math.max(560, b.height - 60));
   proWin = new BrowserWindow({
-    width: 1180, height: 840, minWidth: 760, minHeight: 560, title: 'Shalom Pro', icon: ICON, autoHideMenuBar: true,
+    parent: win || undefined, x: Math.round(b.x + (b.width - ancho) / 2), y: Math.round(b.y + (b.height - alto) / 2),
+    width: ancho, height: alto, minWidth: 760, minHeight: 560, title: 'Shalom Pro', icon: ICON, autoHideMenuBar: true, show: false,
     webPreferences: { session: ses, contextIsolation: true, sandbox: true, spellcheck: false },
   });
   const wc = proWin.webContents;
@@ -3924,6 +3929,9 @@ function abrirVentanaPro() {
   wc.on('will-navigate', (e, url) => { if (!hostMatches(url, ['shalom.pe', 'shalom.com.pe', 'google.com', 'gstatic.com']) && !/^file:/.test(url)) { e.preventDefault(); safeOpenExternal(url); } });
   wc.on('context-menu', (_e, params) => menuPro(wc, params));
   wc.on('page-title-updated', (e) => { e.preventDefault(); proWin.setTitle('Shalom Pro · MultiChat'); });
+  proWin.once('ready-to-show', () => { if (proWin && !proWin.isDestroyed()) proWin.show(); });
+  // La ✕ la oculta (no la cierra): la próxima vez aparece al instante y con la sesión abierta.
+  proWin.on('close', (e) => { if (!quitting) { e.preventDefault(); proWin.hide(); } });
   proWin.on('closed', () => { proWin = null; clearInterval(proTimer); });
   clearInterval(proTimer);
   proTimer = setInterval(pasoShalomPro, 1500);
@@ -4011,7 +4019,7 @@ async function pasoShalomPro() {
   const p = proPendiente && !proPendiente.avisado && Date.now() - proPendiente.at < 40 * 60_000 ? proPendiente : null;
   const view = proWin && !proWin.isDestroyed() ? proWin : null;
   if (!view) { clearInterval(proTimer); return; }
-  if (locked || proOcupado || view.webContents.isLoading()) return;
+  if (locked || proOcupado || view.webContents.isLoading() || (!view.isVisible() && !p)) return;
   proOcupado = true;
   const login = loginPro();
   const datos = { ...(p ? p.datos : {}), login };
@@ -4047,6 +4055,7 @@ async function pasoShalomPro() {
   if (r.paso !== 'final' || !r.orden) return;
   // Envío registrado: mensaje para el cliente con la orden y la clave que escribiste.
   p.avisado = true;
+  ocultarProLuego();
   Object.assign(p, { orden: r.orden, registro: r.registro, codigo: r.codigo });
   p.texto = shalompro.mensaje({ nombre: p.datos.nombre, orden: r.orden, clave: p.clave, codigo: r.codigo, agencia: p.agencia, direccion: p.direccion });
   await copyText(p.texto);
@@ -4057,8 +4066,17 @@ async function pasoShalomPro() {
     body: p.chat ? `Clic para pegar el mensaje en el chat de ${p.chat} (tú presionas Enter).` : 'Mensaje copiado: pégalo en el chat del cliente con Ctrl+V.',
   });
 }
+// Envío registrado: la ventana se oculta sola a los 20 s (tiempo para descargar el rótulo) o al pegar el mensaje
+// en el chat. Vuelve a aparecer con "📦 Registrar en Shalom Pro", al imprimir un ticket Shalom o desde ⚙.
+function ocultarProLuego() {
+  const p = proPendiente;
+  setTimeout(() => {
+    if (proPendiente === p && proWin && !proWin.isDestroyed() && proWin.isVisible()) proWin.hide();
+  }, 20000);
+}
 async function enviarClaveShalomPro() {
   const p = proPendiente;
+  if (proWin && !proWin.isDestroyed()) proWin.hide();
   if (!p || !p.texto || locked) return { ok: false };
   if (p.chat && p.accountId && findAccount(p.accountId) && await openPayChat({ accountId: p.accountId, chat: p.chat }).catch(() => false)) {
     const view = views.get(p.accountId);
