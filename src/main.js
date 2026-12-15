@@ -3302,6 +3302,11 @@ function registerIpc() {
   // Envío por Shalom: consulta el rastreo público y la IA propone 3 respuestas solo con ese resultado.
   ipcMain.handle('ship:detect', (_e, text) => shalomtrack.detectar(text));
   ipcMain.handle('agencias:buscar', (_e, lugar) => (locked ? { ok: false } : shalomagencias.buscar(lugar)));
+  ipcMain.handle('agencias:por-destino', (_e, texto) => {
+    if (locked) return null;
+    const a = shalomagencias.agenciaPorDestino(String(texto || '').slice(0, 160));
+    return a ? { nombre: a.nombre, direccion: a.direccion, ubicacion: a.ubicacion || '' } : null;
+  });
   ipcMain.handle('agencias:completar', (_e, lugar) => (locked ? [] : shalomagencias.completar(lugar)));
   ipcMain.handle('agencias:tardara', (_e, lugar) => shalomagencias.tardara(lugar));
   // ---- Modo vendedor nuevo (guía) ----

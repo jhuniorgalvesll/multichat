@@ -389,6 +389,28 @@ function cercanas(lugar, cuantas = 6) {
     .slice(0, cuantas);
 }
 
+// Agencia de la lista oficial por su ubicación de ficha ("Piura / Piura / Piura / Av. Grau") o por su nombre
+// ("Agencia Shalom Av. Grau, Piura"). Sirve para llenar sola la dirección en el ticket. null si no hay una sola.
+function agenciaPorDestino(texto) {
+  cargarIndice();
+  if (!indice) return null;
+  const t = String(texto || '').trim();
+  if (t.length < 3) return null;
+  const n = norm(t);
+  const exacta = indice.agencias.filter((a) => a.ubicacion && norm(a.ubicacion) === n);
+  if (exacta.length === 1) return exacta[0];
+  const partes = t.split('/').map((x) => norm(x)).filter(Boolean);
+  if (partes.length >= 2) {
+    // "Piura / Piura / Av. Grau" o con otro orden de espacios: mismo departamento y mismo nombre de agencia.
+    const nombre = partes[partes.length - 1];
+    const lista = indice.agencias.filter((a) => norm(a.nombre) === nombre && (norm(a.dep) === partes[0] || norm(a.ubicacion).startsWith(partes[0])));
+    if (lista.length === 1) return lista[0];
+    return null;
+  }
+  const porNombre = indice.agencias.filter((a) => norm(a.nombre) === n);
+  return porNombre.length === 1 ? porNombre[0] : null;
+}
+
 // Agencia abierta en los últimos 30 días (apareció en la página de Shalom después de la lista anterior).
 const NUEVA_MS = 30 * 24 * 60 * 60 * 1000;
 const marcarNueva = (a) => (a.desde && Date.now() - a.desde < NUEVA_MS ? { ...a, nueva: true } : a);
@@ -652,4 +674,4 @@ function departamentoDe(texto) {
   return dep ? { dep, prov: '' } : null;
 }
 
-module.exports = { departamentoDe, pageScript, ubicacionCorta, peso, hora, buscar, completar, mensaje, lugarDeTexto, consultasPara, distritoLima, porDireccion, tardara, actualizarIndice, estado, buscarEnIndice, lugarPeru, cercanas };
+module.exports = { departamentoDe, pageScript, ubicacionCorta, peso, hora, buscar, completar, mensaje, lugarDeTexto, consultasPara, distritoLima, porDireccion, tardara, actualizarIndice, estado, buscarEnIndice, lugarPeru, cercanas, agenciaPorDestino };

@@ -1133,6 +1133,28 @@ function ticketData() {
 }
 
 
+// Shalom: al poner el destino de la ficha ("Piura / Piura / Piura / Av. Grau"), la dirección de esa agencia se
+// llena sola desde la lista oficial (si está vacía o la había puesto la app). Solo con Shalom.
+let dirAgenciaAuto = '';
+async function completarDireccionShalom() {
+  if (ticketCarrier !== 'Shalom') return;
+  const destino = $('ticket-destination').value.trim();
+  const actual = $('ticket-address').value.trim();
+  if (!destino || (actual && actual !== dirAgenciaAuto)) return;
+  const a = await api.agenciaPorDestino(destino).catch(() => null);
+  if (!a || ticketCarrier !== 'Shalom' || $('ticket-destination').value.trim() !== destino) return;
+  if ($('ticket-address').value.trim() && $('ticket-address').value.trim() !== dirAgenciaAuto) return;
+  $('ticket-address').value = a.direccion;
+  dirAgenciaAuto = a.direccion;
+  $('ticket-address').classList.add('auto');
+  updateTicketPreview();
+}
+let destinoTecleo = 0;
+$('ticket-destination').addEventListener('input', () => {
+  clearTimeout(destinoTecleo);
+  destinoTecleo = setTimeout(completarDireccionShalom, 400);
+});
+
 function fillSenderFields() {
   const profile = ticketProfiles.find((p) => p.id === $('ticket-profileId').value) || ticketProfiles[0] || {};
   for (const [field, key] of Object.entries(TICKET_SENDER_FIELDS)) $(`ticket-${field}`).value = profile[key] || '';
@@ -1173,7 +1195,7 @@ function setTicketCarrier(carrier) {
   $('ticket-carrier-quick').hidden = ticketCarrier !== 'Otra';
   const shalom = ticketCarrier === 'Shalom';
   const olva = ticketCarrier === 'Olva';
-  if (shalom) shapeForShalom();
+  if (shalom) { shapeForShalom(); setTimeout(completarDireccionShalom, 0); }
   $('ticket-olvaMode').hidden = !olva;
   for (const btn of document.querySelectorAll('#ticket-olvaMode button')) btn.classList.toggle('on', btn.dataset.mode === olvaMode);
   const olvaAgencia = olva && olvaMode === 'agencia';
@@ -1279,6 +1301,8 @@ async function openTicketPanel({ accountId = null, channel = 'WhatsApp', prefill
   }
   $('ticket-panel').hidden = false;
   $('ticket-preview-wrap').classList.remove('expanded');
+  dirAgenciaAuto = '';
+  completarDireccionShalom();
   ticketPanelOpen = true;
   layoutTicketPanel();
   $(['ticket-name', 'ticket-phone', 'ticket-destination'].find((id) => !$(id).value) || 'ticket-orderNumber').focus();

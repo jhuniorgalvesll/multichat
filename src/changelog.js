@@ -3,6 +3,10 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.32.2',
+    items: ['🏢 Ticket de Shalom con la dirección de la agencia automática: al poner el destino de la ficha (por ejemplo "Piura / Piura / Piura / Av. Grau"), la dirección de esa agencia se llena sola desde la lista oficial. Si escribiste otra dirección a mano, se respeta. Solo con Shalom.'],
+  },
+  {
     version: '1.32.1',
     items: ['🖨 El ticket de envío vuelve a ser como antes: se quitaron "Pago del cliente" y "N° de operación" del formulario y de la etiqueta impresa. El N° de operación sigue en Pagos de hoy para copiarlo a la boleta.'],
   },

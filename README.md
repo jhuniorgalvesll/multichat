@@ -40,6 +40,10 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.32.2
+
+- **Dirección de la agencia Shalom automática en el ticket**: con Shalom elegido, al abrir el ticket o escribir el destino (ficha "Piura / Piura / Piura / Av. Grau", "Piura / Piura / Av. Grau" o el nombre de la agencia), si hay una sola agencia con esa ubicación en la lista oficial, su dirección (con referencia) se llena sola en *Dirección de la agencia*. Si cambias el destino, la dirección puesta por la app se cambia también; si la dirección la escribiste tú, no se toca. Olva y otras empresas no se llenan.
+
 ## Novedades v1.32.1
 
 - **Ticket sin datos de pago**: se quitaron del ticket de envío los campos *Pago del cliente* y *N° de operación*, y la línea "PAGO: … OP. …" de la etiqueta impresa. El N° de operación se sigue viendo y copiando en *Pagos de hoy* y con Ctrl + K.
