@@ -20,6 +20,7 @@ const shipwatch = require('./shipwatch');
 const paymatch = require('./paymatch');
 const shalomtrack = require('./shalomtrack');
 const shalompro = require('./shalompro');
+const olvaagencias = require('./olvaagencias');
 const localreply = require('./localreply');
 const sunatruc = require('./sunatruc');
 const sync = require('./sync');
@@ -3520,6 +3521,23 @@ function registerIpc() {
   ipcMain.handle('agencias:estado', () => shalomagencias.estado());
   ipcMain.handle('agencias:actualizar', async () => { await revisarAgenciasShalom(true); return shalomagencias.estado(); });
   // Agencias elegidas → mensaje en el chat abierto (el vendedor presiona Enter).
+  // Agencias Olva (tiendas y agentes), lista oficial de olvacourier.com/ubicanos.
+  ipcMain.handle('olva:buscar', (_e, lugar) => (locked ? { ok: false } : olvaagencias.buscar(lugar)));
+  ipcMain.handle('olva:por-nombre', (_e, texto) => (locked ? null : olvaagencias.porNombre(texto)));
+  ipcMain.handle('olva:estado', () => olvaagencias.estado());
+  ipcMain.handle('olva:pegar', async (_e, lugar, agencias) => {
+    if (locked || !Array.isArray(agencias) || !agencias.length) return { ok: false };
+    const texto = olvaagencias.mensaje(String(lugar || '').slice(0, 60), agencias.slice(0, 30).map((a) => ({
+      nombre: String(a.nombre || '').slice(0, 160), direccion: String(a.direccion || '').slice(0, 240),
+      tipo: a.tipo === 'Agente' ? 'Agente' : 'Tienda', dist: String(a.dist || '').slice(0, 60),
+      horario: String(a.horario || '').slice(0, 120), km: Number.isFinite(a.km) ? Math.round(a.km) : 0,
+    })));
+    const view = views.get(activeId);
+    if (!view) { await copyText(texto); return { ok: true, copied: true }; }
+    view.webContents.focus();
+    await pasteText(view.webContents, texto);
+    return { ok: true };
+  });
   ipcMain.handle('agencias:pegar', async (_e, lugar, agencias) => {
     if (locked || !Array.isArray(agencias) || !agencias.length) return { ok: false };
     const texto = shalomagencias.mensaje(String(lugar || ''), agencias.slice(0, 30).map((a) => ({
@@ -4245,6 +4263,8 @@ function init() {
   const data = store.get();
   locked = Boolean(data.lock);
 
+  setTimeout(() => olvaagencias.actualizar().catch(() => {}), 25_000);
+  setInterval(() => olvaagencias.actualizar().catch(() => {}), 60 * 60_000); // revisa cada hora; descarga si pasaron 6 h
   particionPro(); // la pestaña Shalom Pro de la versión anterior pasa a ser ventana aparte (misma sesión)
   // Al abrir solo se cargan la última cuenta usada y las marcadas como "siempre activa".
   for (const acc of openAccounts()) {

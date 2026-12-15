@@ -3,6 +3,14 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.39.0',
+    items: [
+      '🏢 Agencias Olva: el buscador de agencias ahora tiene Shalom | Olva y se elige solo según la empresa del ticket. Con Olva salen todas sus tiendas y agentes del Perú (lista oficial, 433), diferenciados (🏬 Tienda / 🤝 Agente), con su horario y si están 🟢 abiertos o 🔴 cerrados ahora.',
+      '🖨 En el ticket Olva "recojo en agencia": botón "Buscar agencia Olva" y "Usar en el ticket" pone el nombre y la dirección de la agencia. Si escribes el nombre (ej. Chachapoyas), la dirección se llena sola.',
+      '🔄 La lista de Olva se actualiza sola cada 6 horas (las agencias nuevas aparecen y las cerradas desaparecen).',
+    ],
+  },
+  {
     version: '1.38.1',
     items: ['🧾 N° de operación también de los Plin de Interbank (y BBVA / Scotiabank) que llegan a tu Yape: la captura "Plineo exitoso · Código de operación 75203157" ahora se lee sola al abrir el chat del cliente y el número queda en Pagos de hoy para copiarlo a Rapifac.'],
   },

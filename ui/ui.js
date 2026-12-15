@@ -1149,6 +1149,40 @@ async function completarDireccionShalom() {
   $('ticket-address').classList.add('auto');
   updateTicketPreview();
 }
+// Olva "recojo en agencia": elegir la agencia (tienda o agente) de la lista oficial y poner su dirección.
+let dirOlvaAuto = '';
+function ponerAgenciaOlva(a) {
+  olvaMode = 'agencia';
+  setTicketCarrier('Olva');
+  $('ticket-agent').value = a.nombre;
+  const dir = `${a.direccion}${a.dist ? ` - ${a.dist}` : ''}${a.tipo === 'Agente' ? ' (agente Olva)' : ''}`;
+  $('ticket-address').value = dir;
+  dirOlvaAuto = dir;
+  for (const id of ['ticket-agent', 'ticket-address']) $(id).classList.add('auto');
+  updateTicketPreview();
+}
+$('ticket-olva-ag').addEventListener('click', () => {
+  // Busca por el destino del cliente (el distrito, lo último que se escribió); si no hay, por la agencia escrita.
+  const dest = $('ticket-destination').value.split(/[\/,\-]/).map((x) => x.trim()).filter((x) => x.length >= 3);
+  openAgencias(dest.length ? dest[dest.length - 1] : $('ticket-agent').value.trim().split(' - ')[0], '', false, 'Olva');
+});
+let olvaTecleo = 0;
+$('ticket-agent').addEventListener('input', () => {
+  if (ticketCarrier !== 'Olva' || olvaMode !== 'agencia') return;
+  clearTimeout(olvaTecleo);
+  olvaTecleo = setTimeout(async () => {
+    const actual = $('ticket-address').value.trim();
+    if (actual && actual !== dirOlvaAuto) return; // la dirección la escribiste tú
+    const a = await api.olvaPorNombre($('ticket-agent').value).catch(() => null);
+    if (!a || ticketCarrier !== 'Olva') return;
+    const dir = `${a.direccion}${a.dist ? ` - ${a.dist}` : ''}${a.tipo === 'Agente' ? ' (agente Olva)' : ''}`;
+    $('ticket-address').value = dir;
+    dirOlvaAuto = dir;
+    $('ticket-address').classList.add('auto');
+    updateTicketPreview();
+  }, 400);
+});
+
 // Agencias Shalom que se le mandaron a este cliente (desde la ventana de agencias): si fue una sola, se pone
 // sola en el ticket; si fueron varias, se elige con un clic la que el cliente confirmó.
 let ticketEnviadas = [];
@@ -1242,6 +1276,7 @@ function setTicketCarrier(carrier) {
   for (const id of SHALOM_HIDDEN) $(`ticket-${id}`).closest('label').hidden = shalom;
   if (olva) {
     $('ticket-agent').closest('label').hidden = !olvaAgencia;
+    $('ticket-olva-ag').hidden = !olvaAgencia;
     for (const id of OLVA_AGENCIA_HIDDEN) $(`ticket-${id}`).closest('label').hidden = olvaAgencia;
   } else $('ticket-destination').closest('label').hidden = false;
   $('ticket-agent').closest('label').firstChild.textContent = olva ? 'Nombre de la agencia Olva ' : shalom ? 'Nombre de la agencia (Shalom) ' : 'Nombre de la agencia ';
@@ -2308,7 +2343,7 @@ function pintarEquipos(lista, propia, ultima) {
     row.append(
       Object.assign(document.createElement('b'), { textContent: `${e.pc}${e.estaPC ? ' (esta PC)' : ''}` }),
       Object.assign(document.createElement('span'), { className: atrasada ? 'equipo-viejo' : 'equipo-ok', textContent: atrasada ? `⚠ v${e.version} · atrasada` : `✓ v${e.version}` }),
-      Object.assign(document.createElement('small'), { textContent: `visto ${new Date(e.at).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` }),
+      Object.assign(document.createElement('small'), { textContent: `visto ${new Date(e.at).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`.replace(/\.$/, '') }),
     );
     return row;
   }));
@@ -3195,6 +3230,42 @@ async function makePayReceipt(p) {
 let agOpen = false;
 let agResult = null;
 let agDireccion = ''; // dirección del cliente (para poner primero la agencia que coincide)
+// Shalom u Olva. Con el ticket abierto se elige sola según la empresa del ticket.
+let agCarrier = 'Shalom';
+let agTab = ''; // Olva: '' (todo), 'Tienda' o 'Agente'
+function ponerCarrierAg(c) {
+  agCarrier = c === 'Olva' ? 'Olva' : 'Shalom';
+  const olva = agCarrier === 'Olva';
+  for (const b of document.querySelectorAll('#ag-carrier button')) b.classList.toggle('on', b.dataset.c === agCarrier);
+  $('ag-titulo').textContent = olva ? '🏢 Agencias Olva' : '🏢 Agencias Shalom';
+  $('ag-ayuda').textContent = olva
+    ? 'Escribe el departamento, provincia o distrito del cliente: salen las tiendas y los agentes de Olva con su horario (lista oficial de Olva, se actualiza sola).'
+    : 'Escribe el departamento, provincia o distrito del cliente: las agencias aparecen al instante (lista oficial de Shalom, se actualiza sola cada día).';
+  $('ag-tabs').hidden = !olva;
+  if (olva) {
+    api.olvaEstado().then((e) => {
+      if (agCarrier !== 'Olva' || !e) return;
+      const cuando = e.at ? `actualizada ${new Date(e.at).toDateString() === new Date().toDateString() ? 'hoy' : new Date(e.at).toLocaleDateString('es-PE')} ${new Date(e.at).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}` : 'incluida en la app (se actualiza sola desde Olva)';
+      $('ag-info').textContent = `Lista oficial de Olva: ${e.total} (${e.tiendas} tiendas · ${e.agentes} agentes) · ${cuando.replace(/\.$/, "")}. "Abierto/Cerrado" es según su horario y la hora de ahora.`;
+    }).catch(() => {});
+  } else api.agenciasEstado().then((e) => { if (agCarrier === 'Shalom') pintarEstadoAgencias(e); });
+}
+for (const b of document.querySelectorAll('#ag-carrier button')) {
+  b.addEventListener('click', () => {
+    if (b.dataset.c === agCarrier) return;
+    ponerCarrierAg(b.dataset.c);
+    agResult = null;
+    $('ag-list').replaceChildren();
+    if ($('ag-lugar').value.trim().length >= 3) buscarAgencias(); else $('ag-state').textContent = '';
+  });
+}
+for (const b of document.querySelectorAll('#ag-tabs button')) {
+  b.addEventListener('click', () => {
+    agTab = b.dataset.t;
+    for (const x of document.querySelectorAll('#ag-tabs button')) x.classList.toggle('on', x === b);
+    if (agResult && agResult.ok) pintarAgencias(agResult.lugar);
+  });
+}
 // Estado de la lista completa: "501 agencias · actualizada hoy 08:15 · 2 nuevas, 1 cerrada" + Actualizar.
 function pintarEstadoAgencias(e, verCambios = false) {
   const box = $('ag-info');
@@ -3228,11 +3299,12 @@ function pintarEstadoAgencias(e, verCambios = false) {
   });
   box.append(' ', act);
 }
-api.onAgenciasEstado((e) => { if (agOpen) pintarEstadoAgencias(e); });
+api.onAgenciasEstado((e) => { if (agOpen && agCarrier === 'Shalom') pintarEstadoAgencias(e); });
 
-function openAgencias(lugar, direccion = '', verCambios = false) {
+function openAgencias(lugar, direccion = '', verCambios = false, carrier = '') {
   agDireccion = direccion || '';
-  api.agenciasEstado().then((e) => pintarEstadoAgencias(e, verCambios));
+  ponerCarrierAg(carrier || (ticketPanelOpen && ['Shalom', 'Olva'].includes(ticketCarrier) ? ticketCarrier : agCarrier));
+  if (agCarrier === 'Shalom') api.agenciasEstado().then((e) => pintarEstadoAgencias(e, verCambios));
   if (state.locked || passwordMode) return;
   closeCoffee();
   if (drawerOpen) closeDrawer();
@@ -3273,7 +3345,7 @@ $('ag-all').addEventListener('click', () => {
   actualizarBotonAg();
 });
 async function pegarAg(lista) {
-  const r = await api.pegarAgencias(agResult.lugar, lista);
+  const r = agCarrier === 'Olva' ? await api.olvaPegar(agResult.lugar, lista) : await api.pegarAgencias(agResult.lugar, lista);
   if (r && r.ok && !r.copied) closeAgencias();
   else if (r && r.copied) $('ag-state').textContent = 'Copiado: abre el chat del cliente y pégalo con Ctrl+V.';
 }
@@ -3283,6 +3355,13 @@ async function buscarAgencias(auto = false) {
   const lugar = $('ag-lugar').value.trim();
   if (lugar.length < 3) { $('ag-state').textContent = 'Escribe al menos 3 letras.'; return; }
   const turno = ++agTurno;
+  if (agCarrier === 'Olva') {
+    const r = await api.olvaBuscar(lugar).catch(() => null);
+    if (turno !== agTurno) return;
+    agResult = r;
+    pintarAgencias(lugar);
+    return;
+  }
   const largo = await api.agenciasTardara(lugar);
   if (turno !== agTurno) return;
   if (largo && auto) {
@@ -3315,7 +3394,54 @@ async function buscarAgencias(auto = false) {
     pintarAgencias(lugar, marcadasAntes);
   }
 }
+// Olva: tiendas y agentes, con su horario y si está abierto ahora. Las pestañas Todo / Tiendas / Agentes filtran.
+function pintarOlva(lugar) {
+  const r = agResult;
+  if (!r || !r.ok) { $('ag-list').replaceChildren(); $('ag-paste').hidden = true; $('ag-tools').hidden = true; $('ag-state').textContent = 'No se pudo buscar.'; return; }
+  if (!r.agencias.length) { $('ag-list').replaceChildren(); $('ag-paste').hidden = true; $('ag-tools').hidden = true; $('ag-state').textContent = `No encontré agencias Olva para "${lugar}". Prueba con la provincia o el departamento.`; return; }
+  const t = r.agencias.filter((a) => a.tipo === 'Tienda').length;
+  const g = r.agencias.length - t;
+  const c = r.cercanas;
+  $('ag-state').textContent = (c
+    ? `No hay agencia Olva en ${c.nombre} (${c.prov}, ${c.dep})${c.corregido ? ' — así lo entendí' : ''}. Estas son las más cercanas (km en línea recta).`
+    : `${r.agencias.length} en ${r.lugar}${r.corregido ? ` (busqué "${r.corregido}")` : ''}: ${t} tienda${t === 1 ? '' : 's'} y ${g} agente${g === 1 ? '' : 's'}.`)
+    + (agTab ? ` Mostrando solo ${agTab === 'Tienda' ? 'tiendas' : 'agentes'}.` : '');
+  const paraTicket = ticketPanelOpen && ticketCarrier === 'Olva';
+  const filas = r.agencias.map((a, i) => ({ a, i })).filter(({ a }) => !agTab || a.tipo === agTab);
+  $('ag-list').replaceChildren(...filas.map(({ a, i }) => {
+    const row = document.createElement('label');
+    row.className = 'ag-row';
+    const check = Object.assign(document.createElement('input'), { type: 'checkbox' });
+    check.dataset.i = String(i);
+    check.addEventListener('change', () => { if (marcadas().length > AG_MAX) check.checked = false; actualizarBotonAg(); });
+    const text = document.createElement('div');
+    text.append(Object.assign(document.createElement('b'), { textContent: a.nombre }));
+    if (a.ubicacion) text.append(Object.assign(document.createElement('small'), { className: 'ag-ubic', textContent: `🗺️ ${a.ubicacion}` }));
+    if (a.km) text.append(Object.assign(document.createElement('small'), { className: 'ag-ubic', textContent: `🚗 A unos ${a.km} km de ${c ? c.nombre : lugar}` }));
+    text.append(Object.assign(document.createElement('small'), { textContent: `📍 ${a.direccion}` }));
+    if (a.horario) text.append(Object.assign(document.createElement('small'), { textContent: `🕗 ${a.horario}` }));
+    const chips = document.createElement('div');
+    chips.className = 'ag-chips';
+    chips.append(Object.assign(document.createElement('span'), { className: `ag-tipo${a.tipo === 'Agente' ? ' ag-agente' : ''}`, textContent: a.tipo === 'Agente' ? '🤝 Agente' : '🏬 Tienda' }));
+    if (a.abierto === true) chips.append(Object.assign(document.createElement('span'), { className: 'ag-tipo ag-abierto', textContent: '● Abierto ahora' }));
+    if (a.abierto === false) chips.append(Object.assign(document.createElement('span'), { className: 'ag-tipo ag-cerrado', textContent: `● Cerrado ahora${a.proxima ? ` · ${a.proxima}` : ''}` }));
+    if (a.abierto === null) chips.append(Object.assign(document.createElement('span'), { className: 'ag-tipo', textContent: 'Horario no publicado' }));
+    text.append(chips);
+    if (paraTicket) {
+      const usar = Object.assign(document.createElement('button'), { type: 'button', className: 'ag-uno ag-ticket', textContent: '🖨 Usar en el ticket', title: 'Poner esta agencia y su dirección en el ticket (recojo en agencia)' });
+      usar.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); ponerAgenciaOlva(a); closeAgencias(); });
+      text.append(usar);
+    }
+    const uno = Object.assign(document.createElement('button'), { type: 'button', className: 'ag-uno', textContent: '💬 Enviar', title: 'Pegar solo esta agencia en el chat' });
+    uno.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); pegarAg([a]); });
+    row.append(check, text, uno);
+    return row;
+  }));
+  if (!filas.length) $('ag-state').textContent += ` No hay ${agTab === 'Tienda' ? 'tiendas' : 'agentes'} aquí: mira "Todo".`;
+  actualizarBotonAg();
+}
 function pintarAgencias(lugar, marcadasAntes = null) {
+  if (agCarrier === 'Olva') { pintarOlva(lugar); return; }
   if (!agResult || !agResult.ok || !agResult.agencias.length) { $('ag-list').replaceChildren(); $('ag-paste').hidden = true; $('ag-tools').hidden = true; }
   if (!agResult || !agResult.ok) {
     $('ag-state').textContent = 'No se pudo consultar la página de Shalom. Revisa tu internet e inténtalo de nuevo.';
@@ -3710,7 +3836,8 @@ const palNorm = (s) => sinTildes(s).replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g
 const palHaz = (id) => () => api.settingsDo(id);
 const PAL_COMANDOS = [
   ['🖨', 'Nuevo ticket de envío', 'imprimir etiqueta shalom olva envio', () => openTicketPanel({})],
-  ['🏢', 'Agencias Shalom', 'buscar agencia lugar', () => openAgencias()],
+  ['🏢', 'Agencias Shalom', 'buscar agencia lugar', () => openAgencias('', '', false, 'Shalom')],
+  ['🏢', 'Agencias Olva (tiendas y agentes)', 'buscar agencia olva agente tienda lugar', () => openAgencias('', '', false, 'Olva')],
   ['💰', 'Pagos de hoy', 'yape plin cobros dinero caja', () => openDrawer('pay')],
   ['🧾', 'Impresiones de hoy', 'tickets impresos reimprimir', () => openDrawer('prints')],
   ['🚚', 'Avisar envío al cliente (guía)', 'enviado guia orden codigo despacho aviso', () => abrirAvisoEnvio({})],

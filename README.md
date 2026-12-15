@@ -40,6 +40,12 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.39.0
+
+- **Agencias Olva (tiendas y agentes)**: el buscador de agencias tiene un selector *Shalom | Olva* que se pone solo según la empresa del ticket. Con Olva aparecen todas sus tiendas y agentes del Perú (lista oficial de Olva), diferenciados, con horario y estado *Abierto/Cerrado ahora*; pestañas Todo / Tiendas / Agentes; si en el distrito no hay, muestra las más cercanas.
+- **Ticket Olva "recojo en agencia"**: botón *Buscar agencia Olva*; *Usar en el ticket* pone la agencia y su dirección. Escribir el nombre de la agencia llena la dirección sola.
+- La lista de Olva se actualiza sola cada 6 horas.
+
 ## Novedades v1.38.1
 
 - **N° de operación de Plin (Interbank, BBVA, Scotiabank)**: las capturas casi cuadradas de *Plineo exitoso* (por ejemplo, de Interbank a tu Yape) ahora también se leen solas al abrir el chat; se reconoce el monto y la hora y el *Código de operación* queda en *Pagos de hoy* para copiarlo. Antes solo se leían las capturas alargadas de Yape, y "Enviado a Fertisem Yape" hacía creer que era un Yape.

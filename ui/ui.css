@@ -1753,3 +1753,17 @@ body.compact .info-bar { font-size: 11px; gap: 8px; }
 .guia-edit-paso .quitar { justify-self: end; grid-column: 1 / -1; font-size: 12px; }
 .side-panel button.to-chat.pro { border-color: #E4002B; color: #E4002B; margin-top: 6px; }
 #ticket-pro-state { margin: 4px 0 0; }
+/* Agencias: elegir Shalom u Olva, y en Olva filtrar tiendas / agentes */
+.ag-carrier, .ag-tabs { display: flex; gap: 6px; margin: 2px 0 8px; }
+.ag-carrier button, .ag-tabs button { flex: 1; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--border, #e5e7eb); background: transparent; font-weight: 600; cursor: pointer; color: var(--muted); }
+.ag-carrier button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ag-carrier button[data-c="Olva"].on { background: #f59e0b; border-color: #f59e0b; }
+.ag-tabs button.on { border-color: #f59e0b; color: #b45309; background: #fffbeb; }
+.ag-tabs[hidden] { display: none; }
+.ag-tipo.ag-abierto { background: #dcfce7; color: #166534; font-weight: 700; }
+.ag-tipo.ag-cerrado { background: #fee2e2; color: #991b1b; font-weight: 700; }
+.ag-tipo.ag-agente { background: #e0e7ff; color: #3730a3; }
+.ag-row .ag-ticket { margin-top: 4px; }
+#ticket-olva-ag { color: #b45309; font-weight: 600; text-align: left; }
+.ag-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.ag-row .ag-ticket { margin-top: 4px; align-self: flex-start; }
