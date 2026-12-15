@@ -1762,6 +1762,12 @@ async function printTicket(input, { pdf = false, printer = '', reprint = false, 
       try { ventasmapa.registrar(ticket); } catch { /* el mapa es opcional */ }
     }
     pushPayments();
+    // Ticket Shalom nuevo (impreso o en PDF): se abre Shalom Pro para registrarlo (se puede apagar en ⚙).
+    // No se repite si el ticket ya tiene N° de orden (ya está registrado) o si ese DNI se registró hace poco.
+    const mismoDni = proPendiente && proPendiente.datos.dni && proPendiente.datos.dni === String(ticket.dni || '').replace(/\D/g, '') && Date.now() - proPendiente.at < 60 * 60_000;
+    if (!editId && ticket.carrier === 'Shalom' && !String(ticket.orderNumber || '').trim() && store.get().settings.shalomProAuto !== false && !mismoDni) {
+      setTimeout(() => llenarShalomPro(ticket, { chat, accountId: chatAccountId }).catch(() => {}), 300);
+    }
     for (const e of shipwatch.doneFor(ticket)) if (e.formId) finishedForms.add(e.formId);
     pushState();
   }
@@ -2847,6 +2853,7 @@ function settingsPanel() {
           action('syncFolder', '🔄 Mismos ajustes en varias PCs', s.syncFolder ? `Carpeta: ${s.syncFolder}${s.syncLastAt ? ` · último cambio ${new Date(s.syncLastAt).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}` : 'Elige una carpeta de OneDrive o Google Drive'),
           ...(s.syncFolder ? [action('syncOff', 'Dejar de compartir ajustes en esta PC')] : []),
           action('agencias', '🏢 Buscar agencias Shalom por lugar'),
+          toggle('shalomProAuto', '📦 Al imprimir un ticket Shalom, abrir Shalom Pro para registrarlo', s.shalomProAuto !== false, 'MultiChat pone origen Mala, destino y DNI; tú eliges el tamaño, la declaración, la clave y presionas Registrar'),
           action('mapaVentas', '🗺️ Mapa de tus ventas', 'A qué departamentos envías más (de tus tickets)'),
           action('rucSunat', '🔎 Consultar RUC (SUNAT) o DNI (gratis)'),
           action('coffee', '☕ Invítale un cafecito al creador'),
@@ -2910,6 +2917,7 @@ function settingsDo(id, value) {
     phoneWatch: () => flip('phoneWatch'),
     heavyReload: () => flip('heavyReload'),
     autoUpdateIdle: () => flip('autoUpdateIdle'),
+    shalomProAuto: () => flip('shalomProAuto'),
     onboarding: () => send('ui:onboarding'),
     rucSunat: () => send('ui:ruc', { status: 'pedir' }),
     agencias: () => send('ui:agencias', {}),
@@ -3883,8 +3891,9 @@ async function avisarEnvio(printId, texto) {
 // El vendedor abre "nuevo envío" en Shalom Pro y elige el tamaño del paquete; MultiChat llena los campos vacíos
 // (destinatario, origen Mala y destino) con los datos del ticket. El vendedor revisa y presiona Registrar. Luego se
 // lee de la pantalla el N° de orden y la clave, y se deja el mensaje listo para el chat del cliente (él da Enter).
-let proPendiente = null; // { datos, chat, accountId, at, base, agencia, direccion, avisado }
+let proPendiente = null; // sesión de registro: { datos, chat, accountId, at, h, clave, agencia, direccion, avisado, texto }
 let proTimer = null;
+let proOcupado = false;
 function cuentaShalomPro(crear) {
   let acc = openAccounts().find((a) => a.service === 'shalompro');
   if (!acc && crear) {
@@ -3894,76 +3903,78 @@ function cuentaShalomPro(crear) {
   }
   return acc;
 }
-async function esperarCarga(wc, ms = 15000) {
-  const fin = Date.now() + ms;
-  while (wc.isLoading() && Date.now() < fin) await sleep(300);
-}
-async function llenarShalomPro(t) {
+// Empieza a registrar este ticket en Shalom Pro. `ctx` = { chat, accountId } del cliente (si ya se sabe).
+async function llenarShalomPro(t, ctx = null) {
   if (locked) return { ok: false };
-  // Chat del cliente (antes de pasar a la pestaña de Shalom Pro).
+  let chat = ctx ? ctx.chat || '' : '';
+  let accountId = ctx ? ctx.accountId || '' : '';
   const desde = findAccount(activeId);
-  let chat = '';
-  let accountId = '';
-  if (desde && desde.service !== 'shalompro' && views.get(activeId)) {
+  if (!ctx && desde && desde.service !== 'shalompro' && views.get(activeId)) {
     accountId = activeId;
     chat = await openChatTitle(views.get(activeId).webContents).catch(() => '');
-  } else if (proPendiente) ({ chat, accountId } = proPendiente);
+  }
   const acc = cuentaShalomPro(true);
   showWindow();
   setActive(acc.id);
   const view = views.get(acc.id) || createView(acc);
   if (!view) return { ok: false, error: 'No se pudo abrir Shalom Pro.' };
-  const wc = view.webContents;
-  await esperarCarga(wc);
   const agencia = shalomagencias.agenciaPorDestino(t.destination || '') || null;
-  const origen = shalomagencias.agenciaPorDestino(store.get().settings.shalomProOrigen || shalompro.ORIGEN);
+  const origenTxt = store.get().settings.shalomProOrigen || shalompro.ORIGEN;
+  const origen = shalomagencias.agenciaPorDestino(origenTxt);
   const datos = {
     dni: String(t.dni || '').replace(/\D/g, '').slice(0, 12),
     nombre: String(t.name || '').trim().slice(0, 80),
     celular: String(t.phone || '').replace(/\D/g, '').replace(/^51(?=9\d{8}$)/, '').slice(0, 12),
-    origen: shalompro.consultaAgencia(origen, store.get().settings.shalomProOrigen || shalompro.ORIGEN),
+    origen: shalompro.consultaAgencia(origen, origenTxt),
     destino: shalompro.consultaAgencia(agencia, t.destination),
   };
-  let base = { ordenes: [], claves: [] };
-  try { base = shalompro.leer((await wc.executeJavaScript(shalompro.readScript(''), true)).texto); } catch { /* página cargando */ }
-  let r;
-  try { r = await wc.executeJavaScript(shalompro.fillScript(datos), true); } catch { r = { ok: false, formulario: false }; }
-  const destinoTxt = agencia ? `${agencia.nombre}${agencia.dep ? ` (${agencia.dep})` : ''}` : String(t.destination || '').split('/').pop().trim();
-  proPendiente = { datos, chat, accountId, at: Date.now(), base, agencia: destinoTxt, direccion: (agencia && agencia.direccion) || t.address || '', avisado: false };
-  vigilarShalomPro();
-  wc.focus();
-  return { ...r, chat };
-}
-function vigilarShalomPro() {
+  proPendiente = {
+    datos, chat, accountId, at: Date.now(), h: {}, clave: '', avisado: false, llenados: [], faltan: [],
+    agencia: agencia ? `${agencia.nombre}${agencia.dep ? ` (${agencia.dep})` : ''}` : String(t.destination || '').split('/').pop().trim(),
+    direccion: (agencia && agencia.direccion) || t.address || '',
+  };
   clearInterval(proTimer);
-  proTimer = setInterval(async () => {
-    const p = proPendiente;
-    const acc = cuentaShalomPro(false);
-    const view = acc && views.get(acc.id);
-    if (!p || p.avisado || !view || Date.now() - p.at > 30 * 60_000) { clearInterval(proTimer); return; }
-    let r;
-    try { r = await view.webContents.executeJavaScript(shalompro.readScript(p.datos.nombre), true); } catch { return; }
-    const { ordenes, claves } = shalompro.leer(r.texto);
-    const orden = ordenes.find((o) => !p.base.ordenes.includes(o) && o !== p.datos.dni && o !== p.datos.celular);
-    if (!orden) return;
-    // Orden nueva en pantalla junto con la clave o el nombre del cliente: el envío se registró.
-    const clave = claves.length === 1 ? claves[0] : claves.find((c) => !p.base.claves.includes(c)) || '';
-    if (!clave && r.conNombre < 2) return;
-    p.avisado = true;
-    p.orden = orden;
-    p.clave = clave;
-    clearInterval(proTimer);
-    const texto = shalompro.mensaje({ nombre: p.datos.nombre, orden, clave, agencia: p.agencia, direccion: p.direccion });
-    p.texto = texto;
-    await copyText(texto);
-    win.webContents.send('ui:shalompro-orden', { orden, clave });
-    notifier.show({
-      kind: 'shalompro', accountName: 'Shalom Pro',
-      title: `🔑 Registrado: ${p.datos.nombre.split(' ')[0] || 'cliente'} · orden ${orden}${clave ? ` · clave ${clave}` : ''}`,
-      body: p.chat ? `Clic para pegar el mensaje en el chat de ${p.chat} (tú presionas Enter).` : 'Mensaje copiado: pégalo en el chat del cliente con Ctrl+V.',
-      canReply: false, proId: p.at,
-    });
-  }, 2500);
+  proTimer = setInterval(pasoShalomPro, 1500);
+  pasoShalomPro();
+  view.webContents.focus();
+  notifier.show({
+    kind: 'vip-info', accountName: 'Shalom Pro', canReply: false,
+    title: `📦 Registrando a ${datos.nombre.split(' ')[0] || 'tu cliente'} en Shalom Pro`,
+    body: 'Elige el tamaño del paquete y presiona Continuar. Yo pongo origen Mala, destino y DNI. La declaración, la clave y Registrar los haces tú.',
+  });
+  return { ok: true, chat };
+}
+// Cada 1,5 s mira en qué paso está Shalom Pro y llena lo que toca (una sola vez cada cosa).
+async function pasoShalomPro() {
+  const p = proPendiente;
+  const acc = cuentaShalomPro(false);
+  const view = acc && views.get(acc.id);
+  if (!p || p.avisado || !view || locked || Date.now() - p.at > 40 * 60_000) { clearInterval(proTimer); return; }
+  if (proOcupado || view.webContents.isLoading()) return;
+  proOcupado = true;
+  let r;
+  try { r = await view.webContents.executeJavaScript(shalompro.stepScript(p.datos, p.h), true); } catch { r = null; } finally { proOcupado = false; }
+  if (!r || proPendiente !== p) return;
+  for (const k of r.intentados) p.h[k] = (p.h[k] || 0) + 1;
+  if (r.intentados.includes('dni')) p.h.dniAt = Date.now();
+  p.llenados.push(...r.llenados);
+  p.faltan = r.faltan;
+  if (r.clave) p.clave = r.clave;
+  p.paso = r.paso;
+  if (r.llenados.length || r.faltan.length) win.webContents.send('ui:shalompro-estado', { llenados: p.llenados, faltan: p.faltan });
+  if (r.paso !== 'final' || !r.orden) return;
+  // Envío registrado: mensaje para el cliente con la orden y la clave que escribiste.
+  p.avisado = true;
+  clearInterval(proTimer);
+  Object.assign(p, { orden: r.orden, registro: r.registro, codigo: r.codigo });
+  p.texto = shalompro.mensaje({ nombre: p.datos.nombre, orden: r.orden, clave: p.clave, codigo: r.codigo, agencia: p.agencia, direccion: p.direccion });
+  await copyText(p.texto);
+  win.webContents.send('ui:shalompro-orden', { orden: r.orden, clave: p.clave });
+  notifier.show({
+    kind: 'shalompro', accountName: 'Shalom Pro', canReply: false,
+    title: `🔑 Registrado: ${p.datos.nombre.split(' ')[0] || 'cliente'} · orden ${r.orden}${p.clave ? ` · clave ${p.clave}` : ''}`,
+    body: p.chat ? `Clic para pegar el mensaje en el chat de ${p.chat} (tú presionas Enter).` : 'Mensaje copiado: pégalo en el chat del cliente con Ctrl+V.',
+  });
 }
 async function enviarClaveShalomPro() {
   const p = proPendiente;
@@ -3977,17 +3988,20 @@ async function enviarClaveShalomPro() {
   await copyText(p.texto);
   return { ok: true, copied: true };
 }
-// Clic derecho en Shalom Pro: leer orden y clave de lo que se ve (o de lo seleccionado) y avisar al cliente.
+// Clic derecho en Shalom Pro: leer orden, código y clave de lo que se ve (o de lo seleccionado) y avisar al cliente.
 async function claveDesdePantalla(wc, seleccion) {
   let texto = seleccion;
-  if (!texto) { try { texto = (await wc.executeJavaScript(shalompro.readScript(''), true)).texto; } catch { texto = ''; } }
-  const { ordenes, claves } = shalompro.leer(texto);
+  if (!texto) { try { texto = await wc.executeJavaScript(shalompro.textScript(), true); } catch { texto = ''; } }
+  const leido = shalompro.leer(texto);
   const p = proPendiente;
-  const orden = (p ? ordenes.find((o) => !p.base.ordenes.includes(o)) : null) || ordenes[ordenes.length - 1] || '';
-  const clave = claves[claves.length - 1] || '';
+  const clave = leido.clave || (p && p.clave) || '';
   const lista = ticketsParaAviso();
   showWindow();
-  win.webContents.send('ui:aviso-envio', { ok: Boolean(orden || clave), orden, codigo: clave, lista, sugerido: sugerirTicket(`${p ? p.datos.nombre : ''} ${texto.slice(0, 3000)}`, lista), error: orden || clave ? '' : 'No se encontró el N° de orden ni la clave en la pantalla. Escríbelos.' });
+  win.webContents.send('ui:aviso-envio', {
+    ok: Boolean(leido.orden), orden: leido.orden || (p && p.orden) || '', codigo: leido.codigo || clave, lista,
+    sugerido: sugerirTicket(`${p ? p.datos.nombre : ''} ${String(texto).slice(0, 3000)}`, lista),
+    error: leido.orden ? '' : 'No se encontró el N° de orden en la pantalla. Escríbelo.',
+  });
 }
 
 async function shipFromImageAt(wc, x, y) {

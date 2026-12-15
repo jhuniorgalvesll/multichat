@@ -40,6 +40,16 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.36.0
+
+- **Shalom Pro paso a paso**: al imprimir o guardar en PDF un ticket Shalom nuevo (sin N° de orden), se abre la pestaña *Shalom Pro* y entra a *Registra*. Luego MultiChat acompaña cada pantalla:
+  1. *¿Qué tipo de producto?* → eliges tú el tamaño y *Continuar*.
+  2. *¿A dónde deseas enviar?* → MultiChat elige **Origen: LIMA / CAÑETE / MALA / MALA** y el **Destino** de la ficha del ticket (p. ej. AREQUIPA / AREQUIPA / AREQUIPA / AV PARRA 379).
+  3. *¿Quién recibirá el envío?* → MultiChat escribe el **DNI**; Shalom completa nombre y celular. Si Shalom no conoce el DNI, se llenan nombres, apellidos y celular del ticket. Tus datos de remitente no se tocan.
+  4. *Declaración jurada* y *Clave de 4 dígitos* → los haces tú con el teclado de Shalom (MultiChat solo anota la clave).
+  5. *Envío registrado* → MultiChat lee el **N° de registro**, pone la orden en el ticket y deja copiado el mensaje para el cliente (orden, clave de seguridad, agencia y dirección). Clic en el aviso → se pega en su chat; tú presionas Enter.
+  MultiChat nunca presiona *Continuar* ni *Registrar* ni paga. Se apaga en ⚙ → MultiChat Pro → *Al imprimir un ticket Shalom, abrir Shalom Pro*. El botón *📦 Registrar en Shalom Pro* del ticket sigue disponible.
+
 ## Novedades v1.35.0
 
 - **📦 Registrar en Shalom Pro desde el ticket**: nueva pestaña *Shalom Pro* (pro.shalom.pe, con tu propia cuenta; la sesión queda guardada en la PC). En el ticket de un cliente con Shalom, el botón *📦 Registrar en Shalom Pro* abre la pestaña y llena solo los campos vacíos del registro: origen **Mala**, agencia de destino (según la ficha del ticket), DNI, nombre y celular del destinatario. Los datos del remitente no se tocan. El tamaño del paquete y el botón *Registrar* los eliges tú: MultiChat nunca registra ni paga solo.

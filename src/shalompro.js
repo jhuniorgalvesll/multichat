@@ -1,170 +1,219 @@
 'use strict';
 
 // Shalom Pro (https://pro.shalom.pe) en una pestaña de MultiChat, con la cuenta del propio vendedor.
-// MultiChat solo LLENA los campos vacíos del formulario de envío que el vendedor tiene abierto (como si los
-// escribiera): destinatario (DNI, nombre, celular), origen y destino. Nunca presiona "Registrar" ni paga: eso lo
-// hace el vendedor. Después, lee de la pantalla el N° de orden y la clave para avisarle al cliente.
-// No usa la API interna de Shalom ni salta verificaciones: solo la página que el vendedor ve.
+// MultiChat acompaña el registro paso a paso, como lo hace el vendedor:
+//   1. Inicio → "Registra" (lo abre MultiChat).
+//   2. ¿Qué tipo de producto? → el vendedor elige el tamaño y presiona Continuar.
+//   3. ¿A dónde deseas enviar? → MultiChat elige Origen (Mala) y Destino (la agencia del ticket).
+//   4. ¿Quién recibirá el envío? → MultiChat escribe el DNI (Shalom completa nombre y celular). Si Shalom no conoce
+//      el DNI y deja los campos libres, se llenan con el nombre y celular del ticket.
+//   5. Declaración jurada y Clave de 4 dígitos → los hace el vendedor (el teclado de la clave es de Shalom y se
+//      respeta); MultiChat solo anota la clave que se escribió para pasársela al cliente.
+//   6. "Envío registrado · N° de registro V333 - 108269159" → MultiChat arma el mensaje para el cliente.
+// Nunca presiona Continuar, Registrar ni paga. No usa la API interna de Shalom ni salta verificaciones.
 
 const URL = 'https://pro.shalom.pe/home';
 const ORIGEN = 'Mala';
 
 const sinTildes = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-// Corre dentro de la página. `d` = { dni, nombre, celular, origen: { buscar, palabras }, destino: { buscar, palabras } }.
-// Devuelve { ok, llenados: [...], faltan: [...], formulario: bool }.
-function fillScript(d) {
+// Corre dentro de la página. `d` = { dni, nombre, celular, origen: { buscar, palabras }, destino: {...} }.
+// `h` = lo que ya se intentó en esta sesión ({ nav, origen, destino, dni, dniAt, nombres }), para no repetir.
+// Devuelve { paso, llenados: [], faltan: [], intentados: [], clave, orden, registro, codigo }.
+function stepScript(d, h) {
   return `(async () => {
     const d = ${JSON.stringify(d)};
+    const h = ${JSON.stringify(h || {})};
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/\\s+/g, ' ').trim();
+    const limpio = (s) => ' ' + norm(s).replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
     const visible = (el) => {
       const cs = getComputedStyle(el);
       if (cs.visibility === 'hidden' || cs.display === 'none') return false;
-      if (!innerWidth || !innerHeight) return el.offsetParent !== null || cs.position === 'fixed'; // pestaña sin tamaño todavía
+      if (!innerWidth || !innerHeight) return el.offsetParent !== null || cs.position === 'fixed';
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0;
     };
-    const PROHIBIDO = /registrar|guardar|enviar|pagar|confirmar|eliminar|borrar|cancelar|salir|cerrar sesi/;
+    const PROHIBIDO = /registrar|guardar|enviar|pagar|confirmar|continuar|eliminar|borrar|cancelar|salir|cerrar sesi|descargar/;
+    const texto = document.body ? document.body.innerText : '';
+    const t = norm(texto);
+    const out = { paso: 'otro', llenados: [], faltan: [], intentados: [], clave: '', orden: '', registro: '', codigo: '' };
 
-    // Texto que describe un campo: su etiqueta, placeholder, nombre o el texto corto que tiene justo antes.
     function etiqueta(el) {
-      const partes = [el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.getAttribute('name'), el.id, el.getAttribute('formcontrolname')];
+      const partes = [el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.getAttribute('name'), el.getAttribute('formcontrolname'), el.id];
       if (el.id) { const l = document.querySelector('label[for="' + CSS.escape(el.id) + '"]'); if (l) partes.push(l.textContent); }
       const lab = el.closest('label'); if (lab) partes.push(lab.textContent);
       const by = el.getAttribute('aria-labelledby'); if (by) for (const id of by.split(/\\s+/)) { const x = document.getElementById(id); if (x) partes.push(x.textContent); }
-      // Sin etiqueta propia: el texto corto de su contenedor, solo si ese contenedor no tiene otros campos
-      // (p. ej. <div><span>DNI</span><input></div>).
       if (!partes.slice(5).some(Boolean)) {
         let n = el;
         for (let i = 0; i < 4 && n.parentElement; i++) {
           if (n.parentElement.querySelectorAll('input, select, textarea').length > 1) break;
           n = n.parentElement;
-          const t = n.textContent.trim();
-          if (t && t.length <= 60) { partes.push(t); break; }
+          const s = n.textContent.trim();
+          if (s && s.length <= 60) { partes.push(s); break; }
         }
       }
       return norm(partes.filter(Boolean).join(' | '));
     }
-    // Sección del formulario: el último título corto antes del campo que diga remitente o destinatario.
+    // Sección: el último título corto antes del campo ("¿Quién realiza el envío?" / "¿Quién recibirá el envío?").
     function seccion(el) {
       const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       let ultima = '';
       while (w.nextNode()) {
-        const t = w.currentNode;
-        if (el.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING) break;
-        const s = norm(t.textContent);
-        if (s.length > 40) continue;
-        if (/remitente|quien envia|emisor/.test(s)) ultima = 'remitente';
-        else if (/destinatario|consignatario|quien recibe|receptor/.test(s)) ultima = 'destinatario';
+        const n = w.currentNode;
+        if (el.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) break;
+        const s = norm(n.textContent);
+        if (!s || s.length > 45) continue;
+        if (/remitente|realiza el envio|quien envia|emisor/.test(s)) ultima = 'remitente';
+        else if (/destinatario|consignatario|recibira|quien recibe|receptor/.test(s)) ultima = 'destinatario';
       }
       return ultima;
     }
-    const campos = [...document.querySelectorAll('input, select, textarea, [role="combobox"]')]
-      .filter((el) => visible(el) && !el.disabled && !el.readOnly && !/^(hidden|checkbox|radio|submit|button|file|password)$/i.test(el.type || ''))
-      .map((el) => ({ el, txt: etiqueta(el), sec: seccion(el) }));
-
-    const valor = (el) => (el.tagName === 'SELECT' ? (el.selectedIndex > 0 ? el.value : '') : el.value !== undefined ? String(el.value || '').trim() : norm(el.textContent));
-    function escribir(el, texto) {
+    function escribir(el, valor) {
       el.focus();
       const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, texto);
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, valor);
       el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: texto.slice(-1) }));
+      el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: valor.slice(-1) }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
     }
-    function buscar(re, { evitar = null, preferir = 'destinatario' } = {}) {
-      const lista = campos.filter((c) => re.test(c.txt) && !(evitar && evitar.test(c.txt)));
-      return lista.find((c) => c.sec === preferir) || (lista.filter((c) => c.sec !== 'remitente').length === 1 ? lista.find((c) => c.sec !== 'remitente') : null);
-    }
-    const limpio = (s) => ' ' + norm(s).replace(/[^a-z0-9\u00f1]+/g, ' ').trim() + ' ';
-    const puntaje = (texto, palabras) => { const t = limpio(texto); return palabras.reduce((s, p, i) => s + (p && t.includes(limpio(p)) ? (i === 0 ? 3 : 1) : 0), 0); };
+    const libre = (el) => !el.disabled && !el.readOnly && !String(el.value || '').trim();
+    const puntaje = (s, palabras) => { const x = limpio(s); return palabras.reduce((n, p, i) => n + (p && x.includes(limpio(p)) ? (i === 0 ? 3 : 1) : 0), 0); };
     function mejor(opciones, palabras) {
       const pts = opciones.map((o) => puntaje(o.textContent, palabras));
       const max = Math.max(0, ...pts);
       return max >= 3 && pts.filter((p) => p === max).length === 1 ? opciones[pts.indexOf(max)] : null;
     }
-    const OPCIONES = '[role="option"], mat-option, .ng-option, .vs__dropdown-option, .select2-results__option, .el-select-dropdown__item, .p-autocomplete-item, .p-dropdown-item, .dropdown-item, .autocomplete-item, ul[role="listbox"] li, .list-group-item, datalist option';
-    async function elegir(c, q) {
-      const el = c.el;
-      if (el.tagName === 'SELECT') {
-        const op = mejor([...el.options].filter((o) => o.value), q.palabras);
-        if (!op) return false;
-        el.value = op.value; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
-        return true;
+    const clic = (el) => { for (const ty of ['mousedown', 'mouseup', 'click']) el.dispatchEvent(new MouseEvent(ty, { bubbles: true, cancelable: true, view: window })); };
+    const OPCIONES = '[role="option"], .multiselect__option, .vs__dropdown-option, .select2-results__option, .ng-option, mat-option, .el-select-dropdown__item, .p-dropdown-item, .p-autocomplete-item, .ant-select-item-option, .choices__item--choice, .v-list-item, .dropdown-item, .autocomplete-item, ul[role="listbox"] li';
+
+    // Lista desplegable (Origen / Destino): un <select> o una lista propia de la página.
+    async function elegir(caja, q, otras = []) {
+      const sel = caja.tagName === 'SELECT' ? caja : caja.parentElement && caja.parentElement.querySelector('select');
+      if (sel && sel.options.length > 1) {
+        const op = mejor([...sel.options].filter((o) => o.value), q.palabras);
+        if (op) { sel.value = op.value; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); return true; }
+        if (caja.tagName === 'SELECT') return false;
       }
-      let input = el;
-      if (el.tagName !== 'INPUT') { el.click(); await sleep(300); input = document.activeElement && document.activeElement.tagName === 'INPUT' ? document.activeElement : el.querySelector('input'); }
-      if (!input) return false;
-      escribir(input, q.buscar);
-      for (let i = 0; i < 12; i++) {
+      const antes = new Set(document.querySelectorAll('li, ' + OPCIONES));
+      clic(caja);
+      await sleep(350);
+      const act = document.activeElement;
+      const buscador = (act && act.tagName === 'INPUT' && act.type !== 'checkbox' ? act : null)
+        || (caja.tagName === 'INPUT' ? caja : caja.querySelector('input:not([type=checkbox]):not([type=radio])'))
+        || [...document.querySelectorAll('.select2-search__field, .multiselect__input, .vs__search, input[type=search]')].find(visible);
+      if (buscador && q.buscar) escribir(buscador, q.buscar);
+      for (let i = 0; i < 14; i++) {
         await sleep(350);
-        const ops = [...document.querySelectorAll(OPCIONES)].filter((o) => visible(o) && !PROHIBIDO.test(norm(o.textContent)) && !o.querySelector('button'));
+        let ops = [...document.querySelectorAll(OPCIONES + ', li')]
+          .filter((o) => (o.matches(OPCIONES) || !antes.has(o)) && visible(o) && !o.querySelector('button, input') && !PROHIBIDO.test(norm(o.textContent)) && norm(o.textContent).length < 140);
+        ops = ops.filter((o) => !ops.some((x) => x !== o && o.contains(x))); // la opción más interna (li > span)
+        const enCaja = ops.filter((o) => caja.contains(o));
+        const cerca = ops.filter((o) => caja.parentElement && caja.parentElement.contains(o) && !otras.some((x) => x.contains(o)));
+        const dentro = enCaja.length ? enCaja : cerca;
+        if (dentro.length) ops = dentro; // primero las opciones de esta lista (otra lista puede seguir abierta)
         const op = mejor(ops, q.palabras);
-        if (op) {
-          for (const t of ['mousedown', 'mouseup', 'click']) op.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window }));
-          return true;
-        }
+        if (op) { clic(op); return true; }
       }
-      return 'lista'; // escribió la búsqueda; quedan opciones para que el vendedor elija
+      return 'lista';
     }
+    const VACIO = /^(|origen|destino|selecciona.*|seleccione.*|elige.*|buscar.*)$/;
 
-    const llenados = [], faltan = [];
-    const formulario = campos.some((c) => /destino|destinatario|consignatario/.test(c.txt + ' ' + c.sec));
-    if (!formulario) return { ok: false, formulario: false, llenados, faltan };
-
-    const dni = d.dni && buscar(/dni|documento|n.? ?doc|nro.? ?doc/, { evitar: /tipo de doc/ });
-    if (dni && !valor(dni.el)) { escribir(dni.el, d.dni); dni.el.dispatchEvent(new Event('blur', { bubbles: true })); llenados.push('DNI'); await sleep(1800); }
-    else if (d.dni && !dni) faltan.push('DNI');
-    const nombre = d.nombre && buscar(/nombre|razon social|apellido/, { evitar: /usuario|empresa remit/ });
-    if (nombre && !valor(nombre.el)) { escribir(nombre.el, d.nombre); llenados.push('nombre'); }
-    else if (d.nombre && !nombre) faltan.push('nombre');
-    const cel = d.celular && buscar(/celular|telefono|movil|whatsapp/);
-    if (cel && !valor(cel.el)) { escribir(cel.el, d.celular); llenados.push('celular'); }
-    else if (d.celular && !cel) faltan.push('celular');
-
-    for (const [clave, re, q] of [['origen', /origen|agencia de salida|desde/, d.origen], ['destino', /destino|agencia de llegada|hasta/, d.destino]]) {
-      if (!q || !q.buscar) continue;
-      const c = campos.find((x) => re.test(x.txt) && !/direccion/.test(x.txt));
-      if (!c) { faltan.push(clave); continue; }
-      if (valor(c.el) && norm(valor(c.el)) !== norm(q.buscar)) continue; // ya elegido (por el vendedor o recordado)
-      const r = await elegir(c, q);
-      if (r === true) llenados.push(clave);
-      else faltan.push(clave + (r === 'lista' ? ' (elige en la lista)' : ''));
-      await sleep(500);
+    // ---- 6. Envío registrado: "Indica tu N° de registro: V333 - 108269159" ----
+    const reg = texto.match(/N[°º]?\\s*de\\s*registro\\s*:?\\s*([A-Z0-9]{1,8})\\s*[-–]\\s*(\\d{6,12})/i);
+    if (reg && /envio registrado|registro online/.test(t)) {
+      out.paso = 'final'; out.registro = reg[1] + ' - ' + reg[2]; out.orden = reg[2];
+      const cod = texto.match(/C[oó]digo\\s*:?\\s*([A-Z0-9]{4})\\b/i); if (cod) out.codigo = cod[1].toUpperCase();
+      return out;
     }
-    return { ok: true, formulario: true, llenados, faltan };
+    // ---- 5. Clave de seguridad: se anota la que escribió el vendedor ----
+    if (/clave de seguridad|clave de 4 digitos/.test(t)) {
+      out.paso = 'clave';
+      const ins = [...document.querySelectorAll('input')].filter((i) => /^\\d{4}$/.test(String(i.value || '')));
+      const zona = (i) => { let n = i; for (let k = 0; k < 4 && n.parentElement; k++) n = n.parentElement; return norm(n.textContent); };
+      const i = ins.find((x) => /clave/.test(etiqueta(x) + ' ' + zona(x))) || (ins.length === 1 ? ins[0] : null);
+      if (i) out.clave = i.value;
+      return out;
+    }
+    // ---- 4. ¿Quién recibirá el envío? ----
+    if (/quien recibira el envio|quien recibe/.test(t)) {
+      out.paso = 'personas';
+      const campos = [...document.querySelectorAll('input')]
+        .filter((el) => visible(el) && !/^(hidden|checkbox|radio|submit|button|file|password)$/i.test(el.type || ''))
+        .map((el) => ({ el, txt: etiqueta(el), sec: seccion(el) }))
+        .filter((c) => c.sec === 'destinatario');
+      if (d.dni && !h.dni) {
+        const c = campos.find((x) => /dni|documento|n.? ?doc|nro/.test(x.txt)) || campos[0];
+        if (!c) { out.faltan.push('DNI'); return out; }
+        out.intentados.push('dni');
+        if (libre(c.el)) {
+          escribir(c.el, d.dni);
+          c.el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }));
+          c.el.dispatchEvent(new Event('blur', { bubbles: true }));
+          out.llenados.push('DNI');
+        }
+        return out;
+      }
+      // DNI que Shalom no conoce: los campos quedan libres y se llenan con el ticket (4 s después del DNI).
+      if (h.dni && !h.nombres && h.dniAt && Date.now() - h.dniAt > 4000) {
+        out.intentados.push('nombres');
+        const pal = String(d.nombre || '').trim().split(/\\s+/).filter(Boolean);
+        const nombres = pal.length >= 3 ? pal.slice(0, -2).join(' ') : pal[0] || '';
+        const paterno = pal.length >= 3 ? pal[pal.length - 2] : pal[1] || '';
+        const materno = pal.length >= 3 ? pal[pal.length - 1] : '';
+        const poner = (re, valor, nombre) => { const c = campos.find((x) => re.test(x.txt)); if (c && valor && libre(c.el)) { escribir(c.el, valor); out.llenados.push(nombre); } };
+        poner(/paterno/, paterno, 'apellido paterno');
+        poner(/materno/, materno, 'apellido materno');
+        poner(/^(?!.*apellido).*nombre/, nombres, 'nombres');
+        poner(/celular|telefono|movil/, d.celular, 'celular');
+      }
+      return out;
+    }
+    // ---- 3. ¿A dónde deseas enviar? Origen y Destino ----
+    if (/a donde deseas enviar/.test(t)) {
+      out.paso = 'ruta';
+      const SEL = 'select, [role="combobox"], .multiselect, .v-select, .vs__dropdown-toggle, .select2-selection, .ng-select, .p-dropdown, .el-select, .dropdown-toggle, input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=number])';
+      let cajas = [...document.querySelectorAll(SEL)].filter((el) => visible(el) || (el.tagName === 'SELECT' && el.options.length > 1));
+      cajas = cajas.filter((el) => !cajas.some((o) => o !== el && o.contains(el)) && !el.closest('header, nav'));
+      const valorDe = (el) => (el.tagName === 'SELECT' ? (el.selectedIndex > 0 ? norm(el.options[el.selectedIndex].text) : '') : el.tagName === 'INPUT' ? norm(el.value) : norm(el.textContent));
+      const conEtq = (re) => cajas.find((el) => re.test(etiqueta(el) + ' ' + norm(el.textContent)));
+      // Lista propia de la página: la caja que dice "Origen" / "Destino" adentro (cuando está vacía).
+      const porTexto = (re) => {
+        const hoja = [...document.querySelectorAll('span, div, p, label, input')].find((el) => visible(el) && !el.closest('header, nav') && (el.tagName === 'INPUT' ? re.test(norm(el.placeholder)) && !el.value : !el.children.length && re.test(norm(el.textContent))));
+        if (!hoja) return null;
+        return hoja.closest('[role="combobox"], [class*="select"], [class*="Select"], [class*="dropdown"], [class*="multiselect"], [tabindex]') || hoja.parentElement;
+      };
+      const origen = conEtq(/^origen$|origen/) || porTexto(/^origen\\s*\\*?$/) || (cajas.length === 2 ? cajas[0] : null);
+      const destino = conEtq(/destino/) || porTexto(/^destino\\s*\\*?$/) || (cajas.length === 2 ? cajas[1] : null);
+      for (const [clave, caja, q] of [['origen', origen, d.origen], ['destino', destino, d.destino]]) {
+        if (!q || !q.buscar || (h[clave] || 0) >= 2) continue;
+        if (!caja) continue; // ya elegido (la caja ya no dice Origen/Destino) o todavía no aparece
+        if (!VACIO.test(valorDe(caja))) continue; // ya elegido (por MultiChat o por el vendedor)
+        if (caja.disabled || caja.getAttribute('aria-disabled') === 'true' || /disabled/.test(caja.className) || getComputedStyle(caja).pointerEvents === 'none' || caja.querySelector(':disabled')) continue; // destino espera al origen
+        out.intentados.push(clave);
+        const r = await elegir(caja, q, [origen, destino].filter((x) => x && x !== caja));
+        if (r === true) out.llenados.push(clave); else out.faltan.push(clave + (r === 'lista' ? ' (elige en la lista)' : ''));
+        return out; // un campo por vuelta: el destino se habilita después del origen
+      }
+      return out;
+    }
+    if (/que tipo de producto/.test(t)) { out.paso = 'producto'; return out; }
+    // ---- 1. Inicio: abrir "Registra" ----
+    if (!h.nav) {
+      const ir = [...document.querySelectorAll('a, button, [role="button"], h2, h3, h4, p, span, div')]
+        .filter((el) => visible(el) && /^registra$/.test(norm(el.textContent)))
+        .sort((a, b) => a.textContent.length - b.textContent.length)[0];
+      if (ir) { out.intentados.push('nav'); clic(ir.closest('a, button, [role="button"]') || ir); out.paso = 'inicio'; }
+    }
+    return out;
   })()`;
 }
 
-// Corre dentro de la página: N° de orden y clave que se ven (texto y campos), y si aparece el nombre del cliente.
-function readScript(nombre) {
-  return `(() => {
-    const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
-    const campos = [...document.querySelectorAll('input')].map((i) => {
-      const l = (i.id && document.querySelector('label[for="' + CSS.escape(i.id) + '"]')) || i.closest('label');
-      return [i.getAttribute('placeholder'), i.getAttribute('name'), i.getAttribute('aria-label'), l && l.textContent].join(' ') + ': ' + i.value;
-    }).join('\\n');
-    const texto = (document.body ? document.body.innerText : '') + '\\n' + campos;
-    const t = norm(texto);
-    const nombre = norm(${JSON.stringify(nombre || '')}).split(/\\s+/).filter((w) => w.length >= 3);
-    return { texto: texto.slice(0, 20000), conNombre: nombre.filter((w) => t.includes(w)).length };
-  })()`;
-}
-
-// Del texto de la página: todos los N° de orden y claves que aparecen con su etiqueta.
-function leer(texto) {
-  const t = String(texto || '');
-  const ordenes = [...t.matchAll(/(?:n[°º.]?\s*(?:de\s*)?orden|nro\.?\s*(?:de\s*)?orden|orden(?:\s*n[°º.]?)?|ticket|gu[ií]a)\s*[:#\-]?\s*\n?\s*(\d{6,12})\b/gi)].map((m) => m[1]);
-  const claves = [...t.matchAll(/(?:clave|c[oó]digo)(?:\s*(?:de\s*)?(?:seguridad|recojo|entrega))?\s*[:#\-]?\s*\n?\s*([A-Za-z0-9]{4})\b/gi)]
-    .map((m) => m[1].toUpperCase()).filter((c) => !/^(ORDE|ENVI|SEGU|RECO|ENTR|PARA|DEL|DEST)/.test(c));
-  return { ordenes: [...new Set(ordenes)], claves: [...new Set(claves)] };
-}
-
-// Qué buscar en la lista de agencias de Shalom Pro. La primera palabra (el nombre de la agencia) pesa más.
+// Qué buscar en la lista de agencias de Shalom Pro ("AREQUIPA / AREQUIPA / AREQUIPA / AV PARRA 379").
+// La primera palabra (el nombre de la agencia) pesa más; el resto (departamento, provincia, distrito) desempata.
 function consultaAgencia(agencia, texto) {
   if (agencia) {
-    const nombre = sinTildes(agencia.nombre).replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim();
+    const nombre = sinTildes(agencia.nombre).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
     const ubic = String(agencia.ubicacion || agencia.dep || '').split('/').map((x) => sinTildes(x).trim()).filter(Boolean);
     return { buscar: agencia.nombre, palabras: [nombre, ...ubic.filter((u) => u !== nombre)] };
   }
@@ -174,7 +223,7 @@ function consultaAgencia(agencia, texto) {
   return { buscar: ult, palabras: [sinTildes(ult), ...partes.slice(0, -1).map(sinTildes)] };
 }
 
-function mensaje({ nombre, orden, clave, agencia, direccion }) {
+function mensaje({ nombre, orden, clave, codigo, agencia, direccion }) {
   const primero = String(nombre || '').trim().split(/\s+/)[0] || '';
   const Nombre = primero ? primero.charAt(0).toUpperCase() + primero.slice(1).toLowerCase() : '';
   return [
@@ -182,13 +231,27 @@ function mensaje({ nombre, orden, clave, agencia, direccion }) {
     '',
     `Hola${Nombre ? ` ${Nombre}` : ''}, estos son los datos para recogerlo:`,
     '',
-    orden ? `🧾 *N° de orden:* ${orden}` : '',
-    clave ? `🔑 *Clave:* ${clave}` : '',
-    agencia ? `🏢 *Agencia:* ${agencia}` : '',
-    direccion ? `📍 ${direccion}` : '',
+    orden ? `🧾 *N° de orden:* ${orden}` : null,
+    codigo ? `🔎 *Código:* ${codigo}` : null,
+    clave ? `🔑 *Clave de seguridad:* ${clave}` : null,
+    agencia ? `🏢 *Agencia:* ${agencia}` : null,
+    direccion ? `📍 ${direccion}` : null,
     '',
     'Para recogerlo lleva tu DNI y esta clave. Te avisamos cuando salga 🚚 ¡Gracias por tu compra! 😊',
-  ].filter((l, i, a) => l || (a[i - 1] && i < a.length - 1)).join('\n');
+  ].filter((l) => l !== null).join('\n');
 }
 
-module.exports = { URL, ORIGEN, fillScript, readScript, leer, consultaAgencia, mensaje };
+// Texto suelto (selección o pantalla): N° de orden, código y clave.
+function leer(texto) {
+  const s = String(texto || '');
+  const ord = s.match(/N[°º]?\s*de\s*registro\s*:?\s*[A-Z0-9]{1,8}\s*[-–]\s*(\d{6,12})/i)
+    || s.match(/(?:n[°º.]?\s*(?:de\s*)?orden|nro\.?\s*(?:de\s*)?orden)\s*:?\s*(\d{6,12})\b/i);
+  const cod = s.match(/c[oó]digo\s*:?\s*([A-Z0-9]{4})\b/i);
+  const cla = s.match(/clave(?:\s*de\s*seguridad)?\s*:?\s*(\d{4})\b/i);
+  return { orden: ord ? ord[1] : '', codigo: cod ? cod[1].toUpperCase() : '', clave: cla ? cla[1] : '' };
+}
+
+// Script que solo devuelve el texto visible (para el clic derecho "Avisar al cliente").
+const textScript = () => '(() => (document.body ? document.body.innerText : "").slice(0, 20000))()';
+
+module.exports = { URL, ORIGEN, stepScript, consultaAgencia, mensaje, leer, textScript };

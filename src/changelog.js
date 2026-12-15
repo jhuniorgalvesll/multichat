@@ -3,6 +3,13 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.36.0',
+    items: [
+      '📦 Shalom Pro paso a paso, como lo haces tú: al imprimir (o guardar en PDF) un ticket Shalom, se abre Shalom Pro en "Registra". Tú eliges el tamaño y Continuar; MultiChat elige Origen (LIMA / CAÑETE / MALA / MALA) y el Destino del ticket, y escribe el DNI del cliente (si Shalom no lo conoce, también nombres, apellidos y celular). La declaración jurada, la clave de 4 dígitos y Registrar los haces tú.',
+      '🔑 Al terminar ("Envío registrado · N° de registro V333 - 108269159"), MultiChat pone la orden en el ticket y deja copiado el mensaje para el cliente con la orden, la clave de seguridad que creaste, la agencia y su dirección. Clic en el aviso y se pega en su chat (tú presionas Enter). Se puede apagar en ⚙ → MultiChat Pro.',
+    ],
+  },
+  {
     version: '1.35.0',
     items: [
       '📦 Registrar en Shalom Pro desde el ticket: Shalom Pro se abre como pestaña de MultiChat (entras con tu cuenta una vez). En el ticket del cliente presiona "📦 Registrar en Shalom Pro": se llenan solos el origen (Mala), el destino, el DNI, el nombre y el celular. Tú eliges el tamaño del paquete y presionas Registrar.',

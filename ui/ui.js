@@ -1419,14 +1419,15 @@ $('ticket-shalompro').addEventListener('click', async () => {
   $('ticket-shalompro').disabled = true;
   const r = await api.shalomProLlenar(d).catch(() => null);
   $('ticket-shalompro').disabled = false;
-  if (!r || (r.ok === false && r.formulario !== false)) { estado.textContent = (r && r.error) || 'No se pudo abrir Shalom Pro.'; return; }
-  if (r.formulario === false) {
-    estado.textContent = 'Shalom Pro está abierto. Si te pide, inicia sesión; abre el registro de un envío nuevo, elige el tamaño del paquete y vuelve a presionar 📦.';
-    return;
-  }
-  estado.textContent = (r.llenados.length ? `✓ Llenado: ${r.llenados.join(', ')}.` : 'Los campos ya tenían datos.')
-    + (r.faltan.length ? ` Falta: ${r.faltan.join(', ')}.` : '')
-    + ' Revisa y presiona Registrar en Shalom Pro: te aviso con la orden y la clave para el cliente.';
+  estado.textContent = r && r.ok
+    ? 'Shalom Pro abierto. Elige el tamaño del paquete y presiona Continuar: yo pongo origen Mala, destino y DNI. La declaración, la clave de 4 dígitos y Registrar los haces tú.'
+    : (r && r.error) || 'No se pudo abrir Shalom Pro.';
+});
+api.onShalomProEstado((d) => {
+  if (!ticketPanelOpen || !d) return;
+  $('ticket-pro-state').hidden = false;
+  $('ticket-pro-state').textContent = (d.llenados.length ? `✓ Puse: ${[...new Set(d.llenados)].join(', ')}.` : '')
+    + (d.faltan.length ? ` Falta: ${d.faltan.join(', ')}.` : '');
 });
 api.onShalomProOrden((d) => {
   if (!ticketPanelOpen || !d || !d.orden) return;

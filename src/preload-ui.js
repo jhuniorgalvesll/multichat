@@ -48,6 +48,7 @@ contextBridge.exposeInMainWorld('multichat', {
   shalomProLlenar: (t) => ipcRenderer.invoke('shalompro:llenar', t),
   shalomProEnviarClave: () => ipcRenderer.invoke('shalompro:enviar-clave'),
   onShalomProOrden: (fn) => ipcRenderer.on('ui:shalompro-orden', (_e, d) => fn(d)),
+  onShalomProEstado: (fn) => ipcRenderer.on('ui:shalompro-estado', (_e, d) => fn(d)),
   agenciasEnviadas: (accountId) => ipcRenderer.invoke('agencias:enviadas', accountId),
   agenciaPorDestino: (texto) => ipcRenderer.invoke('agencias:por-destino', texto),
   updateDownload: () => ipcRenderer.send('update:download'),
