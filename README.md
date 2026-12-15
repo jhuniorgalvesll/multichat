@@ -40,6 +40,11 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.35.0
+
+- **📦 Registrar en Shalom Pro desde el ticket**: nueva pestaña *Shalom Pro* (pro.shalom.pe, con tu propia cuenta; la sesión queda guardada en la PC). En el ticket de un cliente con Shalom, el botón *📦 Registrar en Shalom Pro* abre la pestaña y llena solo los campos vacíos del registro: origen **Mala**, agencia de destino (según la ficha del ticket), DNI, nombre y celular del destinatario. Los datos del remitente no se tocan. El tamaño del paquete y el botón *Registrar* los eliges tú: MultiChat nunca registra ni paga solo.
+- **🔑 Orden y clave para el cliente**: después de registrar, MultiChat lee de la pantalla el N° de orden y la clave, pone la orden en el ticket (para imprimirlo con su código de barras) y deja copiado el mensaje "¡Tu pedido ya está registrado en Shalom!" con orden, clave, agencia y dirección. Clic en el aviso → se abre el chat del cliente y se pega; tú presionas Enter. También con clic derecho en Shalom Pro → *🔑 Avisar al cliente: N° de orden y clave de esta pantalla*.
+
 ## Novedades v1.34.1
 
 - **Dirección de la agencia Shalom con ficha corta**: al pegar o escribir el destino como "Lurigancho / Chosica" o "Lima / Lurigancho / Chosica" (no solo "Lima / Lima / Lurigancho / Chosica"), la dirección de esa agencia se llena sola en el ticket. Solo con Shalom.

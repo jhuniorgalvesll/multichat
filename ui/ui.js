@@ -1234,6 +1234,7 @@ function setTicketCarrier(carrier) {
   const shalom = ticketCarrier === 'Shalom';
   const olva = ticketCarrier === 'Olva';
   if (shalom) { shapeForShalom(); setTimeout(completarDireccionShalom, 0); }
+  $('ticket-shalompro').hidden = !shalom;
   pintarEnviadas();
   $('ticket-olvaMode').hidden = !olva;
   for (const btn of document.querySelectorAll('#ticket-olvaMode button')) btn.classList.toggle('on', btn.dataset.mode === olvaMode);
@@ -1339,6 +1340,7 @@ async function openTicketPanel({ accountId = null, channel = 'WhatsApp', prefill
     setTicketCarrier(prefill.carrier || ticketCarrier);
   }
   $('ticket-panel').hidden = false;
+  $('ticket-pro-state').hidden = true;
   $('ticket-preview-wrap').classList.remove('expanded');
   dirAgenciaAuto = '';
   completarDireccionShalom();
@@ -1406,6 +1408,32 @@ $('ticket-form').addEventListener('submit', (e) => {
   submitTicket(false);
 });
 $('ticket-pdf').addEventListener('click', () => submitTicket(true));
+
+// 📦 Registrar en Shalom Pro: se abre la pestaña de Shalom Pro y se llenan los campos vacíos del registro con este
+// ticket. El tamaño del paquete y el botón Registrar los eliges tú. Después llega el aviso con la orden y la clave.
+$('ticket-shalompro').addEventListener('click', async () => {
+  const d = ticketData();
+  const estado = $('ticket-pro-state');
+  estado.hidden = false;
+  estado.textContent = '⏳ Abriendo Shalom Pro y llenando…';
+  $('ticket-shalompro').disabled = true;
+  const r = await api.shalomProLlenar(d).catch(() => null);
+  $('ticket-shalompro').disabled = false;
+  if (!r || (r.ok === false && r.formulario !== false)) { estado.textContent = (r && r.error) || 'No se pudo abrir Shalom Pro.'; return; }
+  if (r.formulario === false) {
+    estado.textContent = 'Shalom Pro está abierto. Si te pide, inicia sesión; abre el registro de un envío nuevo, elige el tamaño del paquete y vuelve a presionar 📦.';
+    return;
+  }
+  estado.textContent = (r.llenados.length ? `✓ Llenado: ${r.llenados.join(', ')}.` : 'Los campos ya tenían datos.')
+    + (r.faltan.length ? ` Falta: ${r.faltan.join(', ')}.` : '')
+    + ' Revisa y presiona Registrar en Shalom Pro: te aviso con la orden y la clave para el cliente.';
+});
+api.onShalomProOrden((d) => {
+  if (!ticketPanelOpen || !d || !d.orden) return;
+  if (!$('ticket-orderNumber').value.trim()) { $('ticket-orderNumber').value = d.orden; updateTicketPreview(); }
+  $('ticket-pro-state').hidden = false;
+  $('ticket-pro-state').textContent = `✓ Registrado en Shalom Pro: orden ${d.orden}${d.clave ? ` · clave ${d.clave}` : ''}. El mensaje para el cliente está copiado (o haz clic en el aviso para pegarlo en su chat).`;
+});
 $('ticket-to-chat').addEventListener('click', async () => {
   const result = await api.ticketToChat(ticketSummary());
   $('ticket-to-chat').textContent = result.ok ? '✓ Datos pegados en el chat: revisa y presiona Enter' : '✓ Datos copiados: pégalos en el chat con Ctrl+V';

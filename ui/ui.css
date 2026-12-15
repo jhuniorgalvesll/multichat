@@ -1751,3 +1751,5 @@ body.compact .info-bar { font-size: 11px; gap: 8px; }
 .guia-edit-paso .ancho { grid-column: 1 / -1; }
 .guia-edit-paso textarea { min-height: 54px; }
 .guia-edit-paso .quitar { justify-self: end; grid-column: 1 / -1; font-size: 12px; }
+.side-panel button.to-chat.pro { border-color: #E4002B; color: #E4002B; margin-top: 6px; }
+#ticket-pro-state { margin: 4px 0 0; }

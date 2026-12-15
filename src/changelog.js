@@ -3,6 +3,13 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.35.0',
+    items: [
+      '📦 Registrar en Shalom Pro desde el ticket: Shalom Pro se abre como pestaña de MultiChat (entras con tu cuenta una vez). En el ticket del cliente presiona "📦 Registrar en Shalom Pro": se llenan solos el origen (Mala), el destino, el DNI, el nombre y el celular. Tú eliges el tamaño del paquete y presionas Registrar.',
+      '🔑 Al registrar, MultiChat lee el N° de orden y la clave de la pantalla, pone la orden en el ticket y deja copiado el mensaje para el cliente. Clic en el aviso y se pega en su chat (tú presionas Enter). También: clic derecho en Shalom Pro → "Avisar al cliente: N° de orden y clave".',
+    ],
+  },
+  {
     version: '1.34.1',
     items: ['🏢 La dirección de la agencia Shalom se llena sola también con la ficha corta (por ejemplo "Lurigancho / Chosica" o "Lima / Lurigancho / Chosica"), además de la ficha completa "Lima / Lima / Lurigancho / Chosica". Solo con Shalom.'],
   },
