@@ -952,6 +952,8 @@ tbody tr:hover { background: var(--tab-hover); }
 .ag-enviadas-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .side-panel .ag-enviadas-list button { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
 .side-panel .ag-enviadas-list button.on { background: #e11d48; color: #fff; border-color: #e11d48; }
+.env-card { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 80px); overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+.env-card textarea { font-size: 13px; line-height: 1.4; }
 .equipos-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .equipo-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; }
 .equipo-row small { color: var(--muted); margin-left: auto; }

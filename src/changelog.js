@@ -3,6 +3,13 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.34.0',
+    items: [
+      '✅ Aviso cuando el cliente confirma la agencia: después de mandarle agencias Shalom, si responde "sí, correcto", "la 2" o el nombre de la agencia, aparece "Cliente confirmó la agencia X · 🖨 Imprimir ticket". Un clic y se abre el ticket ya lleno con la agencia, su dirección y los datos que el cliente escribió en el chat (nombre, DNI, celular). Tú revisas e imprimes.',
+      '🚚 Avisar envío al cliente con la foto de la guía: clic derecho en la foto de la guía de Shalom (o "🚚 Avisar envío" en Impresiones de hoy, o Ctrl+K). MultiChat lee el N° de orden y el código, reconoce al cliente entre los tickets de hoy y deja pegado en su chat el mensaje "¡Tu pedido ya fue enviado!" con la orden, el código y la agencia. Tú solo presionas Enter.',
+    ],
+  },
+  {
     version: '1.33.0',
     items: ['🏢 El ticket recuerda la agencia Shalom que le mandaste al cliente: si le enviaste una sola, al abrir su ticket el destino y la dirección ya están puestos. Si le enviaste varias, arriba del destino aparecen "Agencias que le enviaste" y eliges con un clic la que confirmó.'],
   },

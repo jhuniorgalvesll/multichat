@@ -83,11 +83,11 @@ function addNotification({ texts, payment, at }) {
 }
 
 // Ticket impreso (o guardado en PDF): se guarda el ticket completo para poder reimprimirlo durante el día.
-function addPrint(ticket, { pdf = false, chat = '' } = {}) {
+function addPrint(ticket, { pdf = false, chat = '', accountId = '' } = {}) {
   const day = dayKey();
   const data = read(day);
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  data.prints.unshift({ id, at: Date.now(), pdf: Boolean(pdf), ticket, ...(chat ? { chat: String(chat).slice(0, 120) } : {}) });
+  data.prints.unshift({ id, at: Date.now(), pdf: Boolean(pdf), ticket, ...(chat ? { chat: String(chat).slice(0, 120) } : {}), ...(chat && accountId ? { accountId: String(accountId) } : {}) });
   data.prints.length = Math.min(data.prints.length, MAX_PRINTS);
   write(day, data);
 }

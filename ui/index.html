@@ -737,6 +737,25 @@
     </form>
   </section>
 
+  <!-- Avisar al cliente que su pedido fue enviado (foto de la guía) -->
+  <section class="backdrop" id="env-modal" hidden>
+    <form class="card modal env-card" id="env-form" autocomplete="off">
+      <h2>🚚 Avisar envío al cliente</h2>
+      <p class="note" id="env-state"></p>
+      <label>Cliente (tickets impresos hoy) <select id="env-ticket"></select></label>
+      <div class="row">
+        <label>N° de orden <input id="env-orden" maxlength="14" inputmode="numeric"></label>
+        <label>Código <input id="env-codigo" maxlength="6"></label>
+      </div>
+      <button type="button" id="env-leer">📷 Leer la foto de la guía que copiaste</button>
+      <label>Mensaje (puedes cambiarlo) <textarea id="env-msg" rows="10" maxlength="2000"></textarea></label>
+      <div class="actions">
+        <button type="button" id="env-close">Cerrar</button>
+        <button type="submit" class="primary" id="env-go">💬 Pegar en su chat</button>
+      </div>
+    </form>
+  </section>
+
   <!-- Buscador rápido (Ctrl + K) -->
   <section class="backdrop pal-backdrop" id="pal-modal" hidden>
     <div class="card pal-card" role="dialog" aria-label="Buscador rápido">

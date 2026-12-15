@@ -40,6 +40,11 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.34.0
+
+- **Aviso de agencia confirmada**: después de pegar agencias Shalom en un chat, MultiChat mira las respuestas del cliente (solo en la cuenta que tienes abierta). Si confirma ("sí, correcto", "la 2", "2️⃣" o el nombre de la agencia), sale el aviso *✅ … confirmó la agencia … · 🖨 Imprimir ticket*; al hacer clic se abre su chat y el ticket con Shalom, el destino, la dirección de la agencia y los datos que el cliente escribió (nombre, DNI, celular). Nada se imprime solo.
+- **🚚 Avisar envío con la foto de la guía**: clic derecho en la foto de la guía Shalom → *Avisar al cliente que su pedido fue enviado*, o el botón *🚚 Avisar envío* en *Impresiones de hoy*, o Ctrl+K. Se leen el N° de orden y el código (en tu PC), se elige al cliente entre los tickets de hoy y el mensaje "¡Tu pedido ya fue enviado!" (orden, código, agencia y dirección) queda pegado en su chat; tú presionas Enter. Si el ticket no tiene chat guardado, el mensaje se copia para pegarlo con Ctrl+V.
+
 ## Novedades v1.33.0
 
 - **Agencias que le enviaste, en el ticket**: al pegar agencias Shalom en un chat desde la ventana de agencias (o con *💬 Enviar*), MultiChat recuerda cuáles se mandaron a ese cliente (por 7 días, en la PC). Al abrir el ticket con ese chat abierto y Shalom elegido: si fue una sola agencia y el ticket no trae destino ni dirección, se ponen solos (ficha "Piura / Piura / Piura / Av. Grau" y la dirección con referencia); si fueron varias, aparece *🏢 Agencias que le enviaste* con un botón por agencia para elegir la que confirmó el cliente. No aparece con Olva ni otras empresas, ni al corregir un ticket ya impreso.

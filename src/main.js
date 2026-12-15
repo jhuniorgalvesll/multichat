@@ -1003,6 +1003,7 @@ function openFromNotification(data) {
   if (data.kind === 'payment') return showTodayPayments();
   if (data.kind === 'update') return win.webContents.send('ui:update-ready', { version: data.version, items: changesFor(data.version) });
   if (data.kind === 'shipdata') return openShipTicket(shipwatch.byId(data.shipId));
+  if (data.kind === 'agconfirm') return abrirTicketAgenciaConfirmada(data.agId);
   if (data.kind === 'updated') return win.webContents.send('ui:about');
   if (data.kind === 'update-error') { shell.openExternal(updater.DOWNLOAD_PAGE).catch(() => {}); return; }
   if (!data.accountId || !findAccount(data.accountId)) return;
@@ -1340,6 +1341,110 @@ function recordarAgenciasEnviadas(accountId, chat, agencias) {
   data.agenciasEnviadas = todas;
   store.save();
 }
+// ---------- El cliente confirmó la agencia que le mandaste ----------
+// Después de pegar agencias en un chat, si el cliente responde "sí, correcto", "la 2" o el nombre de una de ellas,
+// avisa "✅ Vanessa confirmó Av. Grau · Imprimir ticket" y el ticket se abre lleno: la agencia elegida (destino y
+// dirección) y el nombre, DNI y celular que el cliente escribió en el chat. Solo se lee el chat abierto.
+const agConfirmadas = new Map(); // id -> { accountId, chat, prefill }
+function claveEnviadas(accountId, chat) { return `${accountId}|${String(chat).toLowerCase()}`; }
+
+// Qué agencia eligió el cliente según su mensaje (o null si no se sabe). lista: agencias que se le mandaron.
+function agenciaElegida(lista, texto) {
+  const t = String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const keycaps = { '1️⃣': 1, '2️⃣': 2, '3️⃣': 3, '4️⃣': 4, '5️⃣': 5, '6️⃣': 6, '7️⃣': 7, '8️⃣': 8, '9️⃣': 9, '🔟': 10 };
+  for (const [k, n] of Object.entries(keycaps)) if (String(texto).includes(k) && lista[n - 1]) return lista[n - 1];
+  const num = /(?:^|\b(?:la|el|opcion|agencia|numero|nro|n)\s*)(\d{1,2})\b/.exec(t);
+  if (num && lista.length > 1 && lista[Number(num[1]) - 1]) return lista[Number(num[1]) - 1];
+  const palabras = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ ]/g, ' ').split(/\s+/)
+    .filter((w) => w.length >= 4 && !['agencia', 'shalom', 'calle', 'jiron', 'avenida'].includes(w));
+  // La agencia cuyo nombre tiene más palabras en el mensaje ("la de grau", "castilla porfa"), si es una sola.
+  const puntos = lista.map((a) => palabras(a.nombre).filter((w) => new RegExp(`(^|[^a-z])${w}([^a-z]|$)`).test(t)).length);
+  const max = Math.max(0, ...puntos);
+  if (max > 0 && puntos.filter((x) => x === max).length === 1) return lista[puntos.indexOf(max)];
+  return lista.length === 1 ? lista[0] : null;
+}
+
+function revisarConfirmacionAgencia(accountId, chat, msgs) {
+  const data = store.get();
+  const e = (data.agenciasEnviadas || {})[claveEnviadas(accountId, chat)];
+  if (!e || e.avisado || Date.now() - e.at > DAY_MS || !Array.isArray(msgs)) return;
+  // Mensaje de agencias que mandaste (el último) y lo que el cliente escribió después.
+  let desde = -1;
+  msgs.forEach((m, i) => { if (m.out && /agencias? shalom (en|mas cercanas)/i.test(m.text.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) desde = i; });
+  if (desde < 0) return;
+  const respuestas = msgs.slice(desde + 1).filter((m) => !m.out).map((m) => m.text);
+  if (!respuestas.length) return;
+  const elegida = respuestas.map((r) => agenciaElegida(e.lista, r)).filter(Boolean).pop() || null;
+  const confirma = respuestas.some((r) => shipwatch.CONFIRM.test(r));
+  if (!confirma && !(elegida && e.lista.length > 1)) return;
+  if (!elegida && e.lista.length !== 1) return; // dijo "sí" pero mandaste varias: se elige en el ticket
+  e.avisado = true;
+  store.save();
+  // Datos del cliente escritos en el chat (antes o después de la agencia).
+  const delCliente = msgs.filter((m) => !m.out).map((m) => m.text).slice(-15).join('\n');
+  const leidos = tickets.parseSelection(delCliente, {}, 'Shalom');
+  const prefill = { name: leidos.name, dni: leidos.dni, phone: leidos.phone };
+  for (const k of Object.keys(prefill)) if (!prefill[k]) delete prefill[k];
+  const ag = elegida || e.lista[0];
+  Object.assign(prefill, { carrier: 'Shalom', destination: ag.ubicacion || ag.nombre, address: ag.direccion });
+  const id = Date.now().toString(36);
+  agConfirmadas.set(id, { accountId, chat, prefill });
+  const acc = findAccount(accountId);
+  const faltan = tickets.missingFields(prefill, 'Shalom');
+  notifier.show({
+    kind: 'agconfirm',
+    agId: id,
+    accountId,
+    accountName: acc ? acc.name : 'MultiChat Pro',
+    title: `✅ ${prefill.name || chat} confirmó la agencia ${ag.nombre}`,
+    body: faltan.length ? `Clic para abrir el ticket. Falta: ${faltan.join(', ')}.` : 'Clic para abrir el ticket ya lleno e imprimir.',
+    canReply: false,
+  });
+}
+
+function chatMsgsScript() {
+  return `(() => {
+    const main = document.querySelector('#main');
+    if (!main) return null;
+    const head = main.querySelector('header');
+    const el = head && (head.querySelector('span[title]') || head.querySelector('span[dir="auto"]'));
+    const title = el ? (el.getAttribute('title') || el.textContent || '').trim() : '';
+    let nodes = [...main.querySelectorAll('div[data-id]')].filter((n) => !n.parentElement || !n.parentElement.closest('div[data-id]'));
+    const msgs = nodes.slice(-40).map((n) => {
+      const id = n.getAttribute('data-id') || '';
+      const out = id.startsWith('true_');
+      const copy = n.querySelector('[data-pre-plain-text]');
+      const sel = (copy && copy.querySelector('.selectable-text')) || n.querySelector('.selectable-text');
+      return { out, text: ((sel && sel.innerText) || (copy && copy.innerText) || '').slice(0, 3000) };
+    }).filter((m) => m.text);
+    return { title, msgs };
+  })()`;
+}
+
+// Cada 3 s, solo si en la cuenta que estás viendo hay agencias enviadas hoy sin confirmar.
+async function pollAgenciaConfirmada() {
+  if (locked || !activeId || !win || !win.isVisible()) return;
+  const acc = findAccount(activeId);
+  if (!acc || acc.service !== 'whatsapp') return;
+  const env = store.get().agenciasEnviadas || {};
+  if (!Object.entries(env).some(([k, v]) => k.startsWith(`${activeId}|`) && v && !v.avisado && Date.now() - v.at < DAY_MS)) return;
+  const view = views.get(activeId);
+  if (!view) return;
+  let r = null;
+  try { r = await view.webContents.executeJavaScript(chatMsgsScript(), true); } catch { return; }
+  if (r && r.title) revisarConfirmacionAgencia(activeId, r.title, r.msgs);
+}
+
+function abrirTicketAgenciaConfirmada(id) {
+  const c = agConfirmadas.get(id);
+  if (!c) return;
+  showWindow();
+  openPayChat({ accountId: c.accountId, chat: c.chat }).catch(() => {}).finally(() => {
+    const acc = findAccount(c.accountId);
+    win.webContents.send('ticket:new', { accountId: c.accountId, channel: acc ? CHANNEL_BY_SERVICE[acc.service] || 'WhatsApp' : 'WhatsApp', prefill: c.prefill, missing: tickets.missingFields(c.prefill, 'Shalom') });
+  });
+}
+
 async function agenciasEnviadas(accountId) {
   const id = accountId || activeId;
   const view = views.get(id);
@@ -1647,7 +1752,7 @@ async function printTicket(input, { pdf = false, printer = '', reprint = false, 
     const view = views.get(activeId);
     if (view && !locked) chat = await openChatTitle(view.webContents);
     if (!editId || !paylog.updatePrint(String(editId), ticket, { pdf })) {
-      paylog.addPrint(ticket, { pdf, chat });
+      paylog.addPrint(ticket, { pdf, chat, accountId: activeId });
       try { ventasmapa.registrar(ticket); } catch { /* el mapa es opcional */ }
     }
     pushPayments();
@@ -2354,6 +2459,7 @@ async function showEditMenu(wc, params) {
     template.push(
       { label: '🛡️ Verificar pago de esta captura (Yape / Plin)', click: () => verifyImageAt(wc, params.x, params.y) },
       { label: '📦 Consultar envío Shalom con este ticket', click: () => shipFromImageAt(wc, params.x, params.y) },
+      { label: '🚚 Avisar al cliente que su pedido fue enviado (foto de la guía)', click: () => avisoEnvioDesdeImagen(wc, params.x, params.y) },
       { label: 'Copiar imagen', click: () => wc.copyImageAt(params.x, params.y) },
       { type: 'separator' },
     );
@@ -3328,6 +3434,13 @@ function registerIpc() {
   // Envío por Shalom: consulta el rastreo público y la IA propone 3 respuestas solo con ese resultado.
   ipcMain.handle('ship:detect', (_e, text) => shalomtrack.detectar(text));
   ipcMain.handle('agencias:buscar', (_e, lugar) => (locked ? { ok: false } : shalomagencias.buscar(lugar)));
+  ipcMain.handle('envio:tickets', () => (locked ? [] : ticketsParaAviso()));
+  ipcMain.handle('envio:leer-copiada', async () => {
+    if (locked) return { ok: false };
+    const r = await readShipTicket(await readClipboardImage());
+    return { ...r, sugerido: sugerirTicket(r.texto, ticketsParaAviso()), texto: undefined };
+  });
+  ipcMain.handle('envio:avisar', (_e, printId, texto) => (locked ? { ok: false } : avisarEnvio(String(printId || ''), texto)));
   ipcMain.handle('agencias:enviadas', (_e, accountId) => (locked ? null : agenciasEnviadas(accountId).catch(() => null)));
   ipcMain.handle('agencias:por-destino', (_e, texto) => {
     if (locked) return null;
@@ -3708,8 +3821,47 @@ async function readShipTicket(image) {
   const big = width && width < 1600 ? image.resize({ width: width * 2, quality: 'best' }) : image;
   const text = await verify.readImageText(big.toPNG());
   const found = shalomtrack.desdeTicket(text);
-  if (!found.orden && !found.codigo) return { ok: false, error: 'No se encontró el N° de orden ni el código en la foto. Escríbelos del ticket.' };
-  return { ok: true, ...found };
+  if (!found.orden && !found.codigo) return { ok: false, error: 'No se encontró el N° de orden ni el código en la foto. Escríbelos del ticket.', texto: text };
+  return { ok: true, ...found, texto: text };
+}
+
+// ---------- Aviso de envío al cliente con la foto de la guía de Shalom ----------
+// Se lee el N° de orden y el código de la guía, se busca de quién es entre los tickets impresos hoy (por el nombre
+// que aparece en la guía) y se deja listo el mensaje "Tu pedido fue enviado" para pegarlo en su chat (tú das Enter).
+function ticketsParaAviso() {
+  return paylog.read().prints.map((p) => ({
+    id: p.id, at: p.at, name: p.ticket.name || '', carrier: p.ticket.carrier || '', destination: p.ticket.destination || '',
+    agent: p.ticket.agent || '', address: p.ticket.address || '', olvaMode: p.ticket.olvaMode || '', chat: p.chat || '', conChat: Boolean(p.chat && p.accountId),
+  }));
+}
+function sugerirTicket(texto, lista) {
+  const t = String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const puntos = lista.map((p) => String(p.name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/).filter((w) => w.length >= 3 && t.includes(w)).length);
+  const max = Math.max(0, ...puntos);
+  return max >= 2 && puntos.filter((x) => x === max).length === 1 ? lista[puntos.indexOf(max)].id : '';
+}
+async function avisoEnvioDesdeImagen(wc, x, y) {
+  if (locked) return;
+  showWindow();
+  win.webContents.send('ui:aviso-envio', { leyendo: true });
+  wc.copyImageAt(x, y);
+  await sleep(400);
+  const r = await readShipTicket(await readClipboardImage());
+  const lista = ticketsParaAviso();
+  win.webContents.send('ui:aviso-envio', { ...r, lista, sugerido: sugerirTicket(r.texto, lista), texto: undefined });
+}
+async function avisarEnvio(printId, texto) {
+  const p = paylog.read().prints.find((x) => x.id === printId);
+  const msg = String(texto || '').slice(0, 2000);
+  if (!msg) return { ok: false };
+  if (p && p.chat && p.accountId && findAccount(p.accountId) && await openPayChat({ accountId: p.accountId, chat: p.chat }).catch(() => false)) {
+    const view = views.get(p.accountId);
+    view.webContents.focus();
+    await pasteText(view.webContents, msg);
+    return { ok: true };
+  }
+  await copyText(msg);
+  return { ok: true, copied: true };
 }
 
 async function shipFromImageAt(wc, x, y) {
@@ -3889,6 +4041,7 @@ function init() {
   syncPaymentWatcher();
   screensaver.init(() => store.get().settings);
   setInterval(pollShipChats, 3000);
+  setInterval(pollAgenciaConfirmada, 3000);
   setTimeout(announceUpdated, 4000);
   setTimeout(() => { if (!maybeOnboarding()) maybeWelcome(); }, 2500);
   startSync();

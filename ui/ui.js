@@ -1854,8 +1854,10 @@ async function loadPrints() {
       if (!result.ok && result.error) again.title = result.error;
       setTimeout(() => { again.disabled = false; again.textContent = '🖨 Reimprimir'; }, 2500);
     });
+    const aviso = Object.assign(document.createElement('button'), { type: 'button', className: 'drawer-btn small', textContent: '🚚 Avisar envío', title: 'Mensaje "Tu pedido fue enviado" con el N° de orden y código de la guía' });
+    aviso.addEventListener('click', () => abrirAvisoEnvio({ printId: p.id }));
     const actions = Object.assign(document.createElement('div'), { className: 'print-actions' });
-    actions.append(edit, again);
+    actions.append(edit, again, aviso);
     row.append(badge, info, actions);
     return row;
   }) : [Object.assign(document.createElement('p'), { className: 'drawer-empty', textContent: 'Todavía no imprimiste tickets hoy.' })]));
@@ -3682,6 +3684,7 @@ const PAL_COMANDOS = [
   ['🏢', 'Agencias Shalom', 'buscar agencia lugar', () => openAgencias()],
   ['💰', 'Pagos de hoy', 'yape plin cobros dinero caja', () => openDrawer('pay')],
   ['🧾', 'Impresiones de hoy', 'tickets impresos reimprimir', () => openDrawer('prints')],
+  ['🚚', 'Avisar envío al cliente (guía)', 'enviado guia orden codigo despacho aviso', () => abrirAvisoEnvio({})],
   ['🛡️', 'Verificar pago (captura del cliente)', 'comprobante yape falso verificar', palHaz('verifyPayment')],
   ['🔎', 'Consultar RUC o DNI', 'sunat ruc dni factura boleta', palHaz('rucSunat')],
   ['📈', 'Ventas', 'registrar venta resumen', palHaz('sales')],
@@ -3810,3 +3813,88 @@ $('pal-input').addEventListener('keydown', (e) => {
 $('pal-modal').addEventListener('click', (e) => { if (e.target === $('pal-modal')) cerrarPaleta(); });
 api.onPalette(() => (palOpen ? cerrarPaleta() : abrirPaleta()));
 $('pal-btn').addEventListener('click', () => (palOpen ? cerrarPaleta() : abrirPaleta()));
+
+// ---------- Avisar al cliente que su pedido fue enviado ----------
+// Con la foto de la guía de Shalom (clic derecho en la foto → Avisar…, o copiándola) se leen el N° de orden y el
+// código; el cliente se elige entre los tickets impresos hoy (se sugiere por el nombre de la guía). El mensaje se
+// pega en su chat y tú presionas Enter.
+let envOpen = false;
+let envLista = [];
+let envEditado = false;
+function envMensaje() {
+  const p = envLista.find((x) => x.id === $('env-ticket').value);
+  const orden = $('env-orden').value.trim();
+  const codigo = $('env-codigo').value.trim().toUpperCase();
+  const nombre = p && p.name ? p.name.trim().split(/\s+/)[0] : '';
+  const empresa = p ? p.carrier : 'Shalom';
+  const l = [`🚚 *¡Tu pedido ya fue enviado!* 📦`, '', `${nombre ? `Hola ${nombre.charAt(0).toUpperCase()}${nombre.slice(1).toLowerCase()}, tu` : 'Tu'} pedido salió por *${empresa}*.`, ''];
+  if (orden) l.push(`🧾 *N° de orden:* ${orden}`);
+  if (codigo) l.push(`🔑 *Código:* ${codigo}`);
+  if (p && empresa === 'Shalom') {
+    const ag = String(p.destination || p.agent || '').split('/').map((x) => x.trim()).filter(Boolean);
+    if (ag.length) l.push(`🏢 *Agencia:* ${ag[ag.length - 1]}${ag.length > 1 ? ` (${ag.slice(0, -1).filter((x, i, a) => a.indexOf(x) === i).join(' / ')})` : ''}`);
+    if (p.address) l.push(`📍 ${p.address}`);
+    l.push('', 'Para recogerlo lleva tu DNI y este código. ¡Gracias por tu compra! 😊');
+  } else if (p && empresa === 'Olva' && p.olvaMode === 'agencia') {
+    if (p.agent) l.push(`🏢 *Agencia Olva:* ${p.agent}`);
+    if (p.address) l.push(`📍 ${p.address}`);
+    l.push('', 'Para recogerlo lleva tu DNI. ¡Gracias por tu compra! 😊');
+  } else {
+    if (p && p.address) l.push(`🏠 *Dirección:* ${p.address}`);
+    l.push('', 'Te avisaremos cualquier novedad. ¡Gracias por tu compra! 😊');
+  }
+  return l.join('\n');
+}
+function envPintarMensaje() {
+  if (!envEditado) $('env-msg').value = envMensaje();
+}
+async function abrirAvisoEnvio(d = {}) {
+  if (state.locked || passwordMode) return;
+  if (drawerOpen) closeDrawer();
+  if (!envOpen) api.setOverlay(true);
+  envOpen = true;
+  $('env-modal').hidden = false;
+  if (d.leyendo) { $('env-state').textContent = '📷 Leyendo la guía…'; return; }
+  envLista = d.lista || await api.envioTickets().catch(() => []);
+  $('env-ticket').replaceChildren(new Option('— Elige el cliente —', ''), ...envLista.map((p) => new Option(`${p.name} · ${p.carrier} · ${hhmm(p.at)}${p.conChat ? '' : ' (sin chat guardado)'}`, p.id)));
+  if (d.printId || d.sugerido) $('env-ticket').value = d.printId || d.sugerido;
+  if (d.orden !== undefined || d.codigo !== undefined) { $('env-orden').value = d.orden || ''; $('env-codigo').value = d.codigo || ''; }
+  else if (d.printId) { $('env-orden').value = ''; $('env-codigo').value = ''; }
+  envEditado = false;
+  $('env-state').textContent = d.ok === false ? (d.error || 'No se pudo leer la guía: escribe el N° de orden y el código.')
+    : !envLista.length ? 'Todavía no imprimiste tickets hoy: elige el cliente después de imprimir su ticket.'
+      : d.sugerido ? '✓ Leí la guía y encontré a este cliente entre tus tickets de hoy. Revisa y pega.'
+        : d.ok ? '✓ Leí la guía. Elige el cliente.' : 'Elige el cliente y escribe el N° de orden y el código (o copia la foto de la guía y pulsa Leer).';
+  envPintarMensaje();
+  setTimeout(() => ($('env-ticket').value ? $('env-go') : $('env-ticket')).focus(), 50);
+}
+function cerrarAvisoEnvio() {
+  if (!envOpen) return;
+  envOpen = false;
+  $('env-modal').hidden = true;
+  api.setOverlay(false);
+}
+for (const id of ['env-ticket', 'env-orden', 'env-codigo']) $(id).addEventListener('input', envPintarMensaje);
+$('env-ticket').addEventListener('change', envPintarMensaje);
+$('env-msg').addEventListener('input', () => { envEditado = true; });
+$('env-leer').addEventListener('click', async () => {
+  $('env-state').textContent = '📷 Leyendo la guía…';
+  const r = await api.envioLeerCopiada();
+  if (r && r.ok) {
+    $('env-orden').value = r.orden || '';
+    $('env-codigo').value = r.codigo || '';
+    if (r.sugerido && !$('env-ticket').value) $('env-ticket').value = r.sugerido;
+    $('env-state').textContent = '✓ Leí la guía.';
+  } else $('env-state').textContent = (r && r.error) || 'No se pudo leer la foto. Cópiala (clic derecho → Copiar imagen) y vuelve a pulsar.';
+  envPintarMensaje();
+});
+$('env-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!$('env-ticket').value) { $('env-state').textContent = 'Elige primero el cliente.'; return; }
+  const r = await api.envioAvisar($('env-ticket').value, $('env-msg').value);
+  if (r && r.ok && !r.copied) cerrarAvisoEnvio();
+  else if (r && r.copied) $('env-state').textContent = '✓ Copiado: abre el chat del cliente y pégalo con Ctrl+V.';
+});
+$('env-close').addEventListener('click', cerrarAvisoEnvio);
+$('env-modal').addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarAvisoEnvio(); });
+api.onAvisoEnvio((d) => abrirAvisoEnvio(d));

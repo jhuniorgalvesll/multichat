@@ -145,4 +145,4 @@ function all() {
   return [...waiting.values()].map((e) => ({ accountId: e.accountId, chat: e.chat, since: e.since }));
 }
 
-module.exports = { all, start, find, forAccount, addNotification, setPageTexts, markConfirming, remove, doneFor, byId, purge };
+module.exports = { CONFIRM, all, start, find, forAccount, addNotification, setPageTexts, markConfirming, remove, doneFor, byId, purge };
