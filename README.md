@@ -40,6 +40,10 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.33.0
+
+- **Agencias que le enviaste, en el ticket**: al pegar agencias Shalom en un chat desde la ventana de agencias (o con *💬 Enviar*), MultiChat recuerda cuáles se mandaron a ese cliente (por 7 días, en la PC). Al abrir el ticket con ese chat abierto y Shalom elegido: si fue una sola agencia y el ticket no trae destino ni dirección, se ponen solos (ficha "Piura / Piura / Piura / Av. Grau" y la dirección con referencia); si fueron varias, aparece *🏢 Agencias que le enviaste* con un botón por agencia para elegir la que confirmó el cliente. No aparece con Olva ni otras empresas, ni al corregir un ticket ya impreso.
+
 ## Novedades v1.32.2
 
 - **Dirección de la agencia Shalom automática en el ticket**: con Shalom elegido, al abrir el ticket o escribir el destino (ficha "Piura / Piura / Piura / Av. Grau", "Piura / Piura / Av. Grau" o el nombre de la agencia), si hay una sola agencia con esa ubicación en la lista oficial, su dirección (con referencia) se llena sola en *Dirección de la agencia*. Si cambias el destino, la dirección puesta por la app se cambia también; si la dirección la escribiste tú, no se toca. Olva y otras empresas no se llenan.

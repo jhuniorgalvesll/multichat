@@ -3,6 +3,10 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.33.0',
+    items: ['🏢 El ticket recuerda la agencia Shalom que le mandaste al cliente: si le enviaste una sola, al abrir su ticket el destino y la dirección ya están puestos. Si le enviaste varias, arriba del destino aparecen "Agencias que le enviaste" y eliges con un clic la que confirmó.'],
+  },
+  {
     version: '1.32.2',
     items: ['🏢 Ticket de Shalom con la dirección de la agencia automática: al poner el destino de la ficha (por ejemplo "Piura / Piura / Piura / Av. Grau"), la dirección de esa agencia se llena sola desde la lista oficial. Si escribiste otra dirección a mano, se respeta. Solo con Shalom.'],
   },

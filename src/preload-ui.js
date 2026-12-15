@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('multichat', {
   templateInsert: (i) => ipcRenderer.invoke('templates:insert', i),
   paletteAccounts: () => ipcRenderer.invoke('palette:accounts'),
   onPalette: (fn) => ipcRenderer.on('ui:palette', () => fn()),
+  agenciasEnviadas: (accountId) => ipcRenderer.invoke('agencias:enviadas', accountId),
   agenciaPorDestino: (texto) => ipcRenderer.invoke('agencias:por-destino', texto),
   updateDownload: () => ipcRenderer.send('update:download'),
   paySetOperation: (at, op) => ipcRenderer.invoke('pay:set-operation', at, op),

@@ -1149,6 +1149,44 @@ async function completarDireccionShalom() {
   $('ticket-address').classList.add('auto');
   updateTicketPreview();
 }
+// Agencias Shalom que se le mandaron a este cliente (desde la ventana de agencias): si fue una sola, se pone
+// sola en el ticket; si fueron varias, se elige con un clic la que el cliente confirmó.
+let ticketEnviadas = [];
+function ponerAgenciaEnviada(a) {
+  const ubic = String(a.ubicacion || '').trim();
+  $('ticket-destination').value = ubic || a.nombre;
+  $('ticket-address').value = a.direccion;
+  dirAgenciaAuto = a.direccion;
+  for (const id of ['ticket-destination', 'ticket-address']) $(id).classList.add('auto');
+  for (const b of document.querySelectorAll('#ticket-enviadas-list button')) b.classList.toggle('on', b.dataset.k === a.nombre);
+  updateTicketPreview();
+}
+function pintarEnviadas() {
+  const ver = ticketCarrier === 'Shalom' && ticketEnviadas.length > 1;
+  $('ticket-enviadas').hidden = !ver;
+  if (!ver) return;
+  const actual = $('ticket-destination').value.trim().toLowerCase();
+  $('ticket-enviadas-list').replaceChildren(...ticketEnviadas.map((a) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: a.nombre, title: `${a.ubicacion || ''}\n${a.direccion}` });
+    b.dataset.k = a.nombre;
+    b.classList.toggle('on', !!actual && [a.ubicacion, a.nombre].some((x) => String(x || '').trim().toLowerCase() === actual));
+    b.addEventListener('click', () => ponerAgenciaEnviada(a));
+    return b;
+  }));
+}
+async function cargarEnviadas(accountId, prefill) {
+  ticketEnviadas = [];
+  $('ticket-enviadas').hidden = true;
+  const r = await api.agenciasEnviadas(accountId).catch(() => null);
+  if (!r || !r.lista || !r.lista.length || !ticketPanelOpen) return;
+  ticketEnviadas = r.lista;
+  // Una sola agencia enviada y el ticket sin destino ni dirección: se pone sola.
+  if (ticketEnviadas.length === 1 && ticketCarrier === 'Shalom' && !prefill.destination && !prefill.address && !$('ticket-destination').value.trim()) {
+    ponerAgenciaEnviada(ticketEnviadas[0]);
+  }
+  pintarEnviadas();
+}
+
 let destinoTecleo = 0;
 $('ticket-destination').addEventListener('input', () => {
   clearTimeout(destinoTecleo);
@@ -1196,6 +1234,7 @@ function setTicketCarrier(carrier) {
   const shalom = ticketCarrier === 'Shalom';
   const olva = ticketCarrier === 'Olva';
   if (shalom) { shapeForShalom(); setTimeout(completarDireccionShalom, 0); }
+  pintarEnviadas();
   $('ticket-olvaMode').hidden = !olva;
   for (const btn of document.querySelectorAll('#ticket-olvaMode button')) btn.classList.toggle('on', btn.dataset.mode === olvaMode);
   const olvaAgencia = olva && olvaMode === 'agencia';
@@ -1303,6 +1342,7 @@ async function openTicketPanel({ accountId = null, channel = 'WhatsApp', prefill
   $('ticket-preview-wrap').classList.remove('expanded');
   dirAgenciaAuto = '';
   completarDireccionShalom();
+  if (!editPrint) cargarEnviadas(accountId, prefill); else { ticketEnviadas = []; $('ticket-enviadas').hidden = true; }
   ticketPanelOpen = true;
   layoutTicketPanel();
   $(['ticket-name', 'ticket-phone', 'ticket-destination'].find((id) => !$(id).value) || 'ticket-orderNumber').focus();

@@ -947,6 +947,11 @@ tbody tr:hover { background: var(--tab-hover); }
 .carrier-switch { display: grid; grid-template-columns: 1fr 1fr 1fr; border: 1px solid var(--bar-border); border-radius: 10px; overflow: hidden; }
 .side-panel .carrier-switch button { border: 0; border-radius: 0; padding: 9px; font-weight: 600; color: var(--muted); }
 .side-panel .carrier-switch button.on { background: var(--accent); color: #fff; }
+.ag-enviadas { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 10px; background: #fff1f2; border: 1px solid #fecdd3; }
+.ag-enviadas > span { font-size: 12.5px; font-weight: 700; color: #9f1239; }
+.ag-enviadas-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.side-panel .ag-enviadas-list button { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+.side-panel .ag-enviadas-list button.on { background: #e11d48; color: #fff; border-color: #e11d48; }
 .equipos-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .equipo-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; }
 .equipo-row small { color: var(--muted); margin-left: auto; }

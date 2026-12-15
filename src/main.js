@@ -1323,6 +1323,32 @@ async function pasteShippingForm(carrier) {
 // ---------- Esperando datos de envío (ver shipwatch.js) ----------
 
 // Nombre del chat abierto en WhatsApp (el del encabezado).
+// ---------- Agencias Shalom enviadas a cada chat (para el ticket) ----------
+const ENVIADAS_MS = 7 * DAY_MS;
+function recordarAgenciasEnviadas(accountId, chat, agencias) {
+  const data = store.get();
+  const todas = data.agenciasEnviadas && typeof data.agenciasEnviadas === 'object' ? data.agenciasEnviadas : {};
+  for (const [k, v] of Object.entries(todas)) if (!v || Date.now() - v.at > ENVIADAS_MS) delete todas[k];
+  todas[`${accountId}|${String(chat).toLowerCase()}`] = {
+    at: Date.now(),
+    lista: agencias.map((a) => ({
+      nombre: String(a.nombre || '').slice(0, 80), direccion: String(a.direccion || '').slice(0, 300), ubicacion: String(a.ubicacion || '').slice(0, 160),
+    })),
+  };
+  const claves = Object.keys(todas);
+  if (claves.length > 400) for (const k of claves.sort((a, b) => todas[a].at - todas[b].at).slice(0, claves.length - 400)) delete todas[k];
+  data.agenciasEnviadas = todas;
+  store.save();
+}
+async function agenciasEnviadas(accountId) {
+  const id = accountId || activeId;
+  const view = views.get(id);
+  if (!view) return null;
+  const chat = await openChatTitle(view.webContents);
+  const e = chat && (store.get().agenciasEnviadas || {})[`${id}|${chat.toLowerCase()}`];
+  return e && Date.now() - e.at < ENVIADAS_MS ? { chat, at: e.at, lista: e.lista } : null;
+}
+
 async function openChatTitle(wc) {
   try {
     return String(await wc.executeJavaScript(`(() => {
@@ -3302,6 +3328,7 @@ function registerIpc() {
   // Envío por Shalom: consulta el rastreo público y la IA propone 3 respuestas solo con ese resultado.
   ipcMain.handle('ship:detect', (_e, text) => shalomtrack.detectar(text));
   ipcMain.handle('agencias:buscar', (_e, lugar) => (locked ? { ok: false } : shalomagencias.buscar(lugar)));
+  ipcMain.handle('agencias:enviadas', (_e, accountId) => (locked ? null : agenciasEnviadas(accountId).catch(() => null)));
   ipcMain.handle('agencias:por-destino', (_e, texto) => {
     if (locked) return null;
     const a = shalomagencias.agenciaPorDestino(String(texto || '').slice(0, 160));
@@ -3380,6 +3407,9 @@ function registerIpc() {
     if (!view) { await copyText(texto); return { ok: true, copied: true }; }
     view.webContents.focus();
     await pasteText(view.webContents, texto);
+    // Se recuerda qué agencias se le mandaron a este chat: al hacer su ticket se ponen solas (o se eligen).
+    const chat = await openChatTitle(view.webContents);
+    if (chat) recordarAgenciasEnviadas(activeId, chat, agencias.slice(0, 30));
     return { ok: true };
   });
   // Solo páginas permitidas, en el navegador de la persona.
