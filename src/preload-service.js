@@ -169,3 +169,43 @@ webFrame.executeJavaScript(`(${patchNotification.toString()})();`);
     window.addEventListener(ev, () => { revisar(); setTimeout(revisar, 120); setTimeout(revisar, 400); }, true);
   }
 })();
+
+// ---------- N° de operación desde la captura del cliente ----------
+// Si hoy llegó un Yape o Plin que todavía no tiene N° de operación, las capturas nuevas que se ven en el chat
+// abierto se pasan al lector de texto de Windows (en la PC, sin internet) para sacar el monto, el código de
+// seguridad y el N° de operación, y guardarlo en "Pagos de hoy" (para copiarlo en la boleta). Solo se leen las
+// imágenes que ya están en pantalla; no se abre ni se descarga nada, y cada imagen se lee una sola vez.
+(() => {
+  if (!/whatsapp|telegram/.test(location.hostname)) return;
+  const vistas = new Set();
+  let ocupado = false;
+  async function revisar() {
+    if (ocupado || document.hidden) return;
+    const imgs = [...document.querySelectorAll('img[src^="blob:"]')]
+      .filter((img) => img.complete && img.naturalWidth >= 250 && img.naturalHeight >= 250 && !vistas.has(img.src))
+      .slice(-3);
+    if (!imgs.length) return;
+    ocupado = true;
+    try {
+      const falta = await ipcRenderer.invoke('svc:need-op').catch(() => false);
+      for (const img of imgs) {
+        vistas.add(img.src);
+        if (!falta) continue;
+        // Las capturas de Yape/Plin son verticales (celular).
+        if (img.naturalHeight < img.naturalWidth * 1.1) continue;
+        const escala = Math.min(1, 1400 / img.naturalHeight);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.naturalWidth * escala);
+        canvas.height = Math.round(img.naturalHeight * escala);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        let dataUrl = '';
+        try { dataUrl = canvas.toDataURL('image/png'); } catch { continue; }
+        await ipcRenderer.invoke('svc:capture', dataUrl).catch(() => null);
+      }
+    } finally {
+      ocupado = false;
+    }
+    if (vistas.size > 500) vistas.clear();
+  }
+  setInterval(revisar, 4000);
+})();

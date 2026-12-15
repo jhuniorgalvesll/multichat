@@ -967,7 +967,7 @@ tbody tr:hover { background: var(--tab-hover); }
 .op-wrap { display: flex; gap: 6px; }
 .op-wrap input { flex: 1 1 auto; min-width: 0; }
 .op-wrap button { flex: 0 0 auto; padding: 0 10px; }
-.pay-op { border: 0; background: none; padding: 0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline dotted; }
+.pay-op { border: 1px solid #7c3aed33; background: #f5f3ff; color: #5b21b6; padding: 2px 8px; margin: 3px 0; border-radius: 8px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
 .pay-op-add { font-size: 12px; }
 .pay-op-input { width: 130px; padding: 3px 6px; font-size: 12.5px; }
 .carrier-switch.olva-mode { grid-template-columns: 1fr 1fr; margin-top: 6px; }

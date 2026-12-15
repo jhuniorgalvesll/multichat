@@ -3170,6 +3170,9 @@ function registerIpc() {
     return true;
   });
   ipcMain.handle('palette:accounts', () => (locked ? [] : openAccounts().map((a) => ({ id: a.id, name: a.name, service: a.service }))));
+  // Capturas de pago vistas en un chat (preload de la cuenta): ¿hace falta leerlas? y leerlas.
+  ipcMain.handle('svc:need-op', (e) => !locked && process.platform === 'win32' && esVistaDeCuenta(e.sender) && pagosSinOperacion().length > 0);
+  ipcMain.handle('svc:capture', (e, dataUrl) => (esVistaDeCuenta(e.sender) ? leerCapturaPago(dataUrl) : null));
   ipcMain.handle('pay:set-operation', (_e, at, op) => (locked ? false : paylog.setOperation(Number(at), op)));
   // Pagos de hoy para el ticket: el más parecido al destinatario (o al chat del pago) primero.
   ipcMain.handle('pay:for-ticket', (_e, name) => {
@@ -3540,6 +3543,43 @@ function onPhoneNotification(item) {
 }
 
 // El panel de pagos (botón de la barra) se actualiza en vivo.
+// ---------- N° de operación leído de la captura del cliente ----------
+const esVistaDeCuenta = (wc) => [...views.values()].some((v) => v.webContents === wc);
+// Pagos de hoy (de las últimas 3 horas) que todavía no tienen N° de operación.
+function pagosSinOperacion() {
+  return paylog.read().payments.filter((p) => !p.operation && Date.now() - p.at < 3 * 60 * 60 * 1000);
+}
+let lecturasMinuto = { at: 0, n: 0 };
+async function leerCapturaPago(dataUrl) {
+  if (locked || process.platform !== 'win32' || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,') || dataUrl.length > 12_000_000) return null;
+  const sin = pagosSinOperacion();
+  if (!sin.length) return null;
+  // Máximo 12 lecturas por minuto (el lector de Windows usa un poco de CPU).
+  if (Date.now() - lecturasMinuto.at > 60_000) lecturasMinuto = { at: Date.now(), n: 0 };
+  if (++lecturasMinuto.n > 12) return null;
+  const img = nativeImage.createFromDataURL(dataUrl);
+  if (img.isEmpty()) return null;
+  const { width } = img.getSize();
+  const grande = width < 900 ? img.resize({ width: width * 2, quality: 'best' }) : img;
+  const info = verify.parseReceipt(await verify.readImageText(grande.toPNG()));
+  if (!info.operation || !info.amount) return null;
+  // Mismo monto y, si se pueden comparar, mismo código de seguridad o la hora de la captura cerca del aviso.
+  const cerca = (p) => {
+    if (!info.time) return true;
+    const d = new Date(p.at);
+    return Math.abs(d.getHours() * 60 + d.getMinutes() - (info.time.h * 60 + info.time.m)) <= 15;
+  };
+  const mismoMonto = sin.filter((p) => Math.abs(p.amount - info.amount) < 0.01);
+  let elegidos = info.code ? mismoMonto.filter((p) => p.code === info.code) : [];
+  if (!elegidos.length) elegidos = mismoMonto.filter((p) => !p.code || !info.code).filter(cerca);
+  if (elegidos.length !== 1) return null;
+  // El mismo N° no puede quedar en dos pagos.
+  if (paylog.read().payments.some((p) => p.operation === info.operation)) return null;
+  paylog.setOperation(elegidos[0].at, info.operation);
+  pushPayments();
+  return { ok: true, operation: info.operation };
+}
+
 function pushPayments() {
   if (win && !win.isDestroyed()) win.webContents.send('payments:update');
 }

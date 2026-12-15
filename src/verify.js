@@ -89,8 +89,15 @@ function parseReceipt(text) {
   if (numeric) info.date = { d: Number(numeric[1]), mo: Number(numeric[2]) - 1, y: Number(numeric[3]) };
   const op = t.match(/(?:operaci[oó]n|c[oó]d(?:igo)?\.?\s*de\s*operaci[oó]n|n[°º]?\s*de\s*operaci[oó]n)\D{0,6}(\d{5,12})/i);
   if (op) info.operation = op[1];
+  // El lector a veces separa la columna de títulos de la de valores ("Nro. de operación" en una línea y
+  // "10252451" más abajo): se toma el último número suelto de 6 a 12 cifras que no sea celular ni fecha.
+  if (!info.operation && /operaci[oó]n/i.test(t)) {
+    const sueltos = [...t.matchAll(/(?:^|[^\d*/.,:-])(\d{6,12})(?![\d/.,:])/g)].map((m) => m[1])
+      .filter((n) => !/^9\d{8}$/.test(n) && !/^20\d{2}$/.test(n));
+    if (sueltos.length) info.operation = sueltos[sueltos.length - 1];
+  }
   // Código de seguridad de Yape (3 dígitos; en la captura a veces viene separado: "4 2 7").
-  const code = t.match(/c[oó]d(?:igo|\.)?\s*(?:de\s*)?seguridad\D{0,8}(\d)\s?(\d)\s?(\d)(?!\d)/i);
+  const code = t.match(/c[oó]d(?:igo|\.)?\s*(?:de\s*)?seguridad\D{0,30}?(\d)\s?(\d)\s?(\d)(?!\d)/i);
   if (code) info.code = code[1] + code[2] + code[3];
   return info;
 }

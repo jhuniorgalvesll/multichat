@@ -3,6 +3,10 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.32.0',
+    items: ['🧾 N° de operación automático: cuando el cliente te manda la captura de su Yape o Plin y abres su chat, MultiChat lee la captura (en tu PC, sin internet) y guarda el N° de operación en ese pago de "Pagos de hoy". Solo haces clic en el número para copiarlo y lo pegas en Rapifac (Nro Op). Se reconoce el pago por el monto y el código de seguridad (o la hora).'],
+  },
+  {
     version: '1.31.0',
     items: [
       '💻 Todas tus PCs al día: si una versión nueva ya se descargó y nadie usa la PC por 15 minutos, se instala sola (MultiChat se cierra unos segundos y vuelve a abrirse con tus cuentas). Mientras trabajas, nunca. Se puede apagar en ⚙ → MultiChat Pro.',
