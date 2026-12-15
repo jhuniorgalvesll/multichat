@@ -119,6 +119,28 @@ function stepScript(d, h) {
     }
     const VACIO = /^(|origen|destino|selecciona.*|seleccione.*|elige.*|buscar.*)$/;
 
+    // ---- 0. Inicio de sesión (Shalom Pro cierra la sesión tras ~15 min sin uso) ----
+    // Si guardaste tu usuario y contraseña en esta PC, se escriben; "Ingresar" lo presionas tú.
+    const clavePass = [...document.querySelectorAll('input[type=password]')].find(visible);
+    const soloUna = [...document.querySelectorAll('input[type=password]')].filter(visible).length === 1;
+    if (clavePass && soloUna && !/clave de seguridad|clave de 4 digitos|nueva contrasena|cambiar contrasena/.test(t) && /inicia(r)? sesion|ingresa|olvidaste|login|acceder/.test(t)) {
+      out.paso = 'login';
+      const esShalom = /(^|\.)shalom\.pe$/.test(location.hostname) || location.protocol === 'file:';
+      const previos = [...document.querySelectorAll('input')]
+        .filter((i) => visible(i) && !/^(hidden|checkbox|radio|submit|button|password)$/i.test(i.type || '') && (i.compareDocumentPosition(clavePass) & Node.DOCUMENT_POSITION_FOLLOWING));
+      const usuario = previos[previos.length - 1];
+      if (esShalom) {
+        if (d.login && d.login.user && d.login.pass && usuario && !usuario.value && !clavePass.value && !h.login) {
+          escribir(usuario, d.login.user);
+          escribir(clavePass, d.login.pass);
+          out.intentados.push('login');
+          out.llenados.push('usuario y contraseña');
+        }
+        out.user = usuario ? usuario.value : '';
+        out.pass = clavePass.value;
+      }
+      return out;
+    }
     // ---- 6. Envío registrado: "Indica tu N° de registro: V333 - 108269159" ----
     const reg = texto.match(/N[°º]?\\s*de\\s*registro\\s*:?\\s*([A-Z0-9]{1,8})\\s*[-–]\\s*(\\d{6,12})/i);
     if (reg && /envio registrado|registro online/.test(t)) {
@@ -199,7 +221,7 @@ function stepScript(d, h) {
     }
     if (/que tipo de producto/.test(t)) { out.paso = 'producto'; return out; }
     // ---- 1. Inicio: abrir "Registra" ----
-    if (!h.nav) {
+    if (!h.nav && d.registrar) {
       const ir = [...document.querySelectorAll('a, button, [role="button"], h2, h3, h4, p, span, div')]
         .filter((el) => visible(el) && /^registra$/.test(norm(el.textContent)))
         .sort((a, b) => a.textContent.length - b.textContent.length)[0];

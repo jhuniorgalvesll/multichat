@@ -3,6 +3,13 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.37.0',
+    items: [
+      '🔒 Shalom Pro cierra la sesión tras 15 minutos sin uso (seguridad de Shalom): MultiChat te avisa y, cuando vuelves a entrar, sigue el registro desde "Registra" y vuelve a poner origen, destino y DNI.',
+      '🔑 Opcional: guardar tu usuario y contraseña de Shalom Pro en esta PC (cifrados con Windows; no se comparten con otras PCs ni van en la copia de seguridad). Cuando Shalom cierre la sesión se escriben solos y tú solo presionas Ingresar. Para borrarlos: ⚙ → MultiChat Pro → "Olvidar usuario y contraseña de Shalom Pro".',
+    ],
+  },
+  {
     version: '1.36.1',
     items: ['🪟 Shalom Pro ahora se abre en una ventana aparte (no como pestaña fija): aparece al registrar un envío y la cierras cuando terminas. Tu sesión de Shalom Pro sigue guardada. Para abrirla a mano: ⚙ → MultiChat Pro → "📦 Abrir Shalom Pro".'],
   },
