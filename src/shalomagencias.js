@@ -405,6 +405,12 @@ function agenciaPorDestino(texto) {
     const nombre = partes[partes.length - 1];
     const lista = indice.agencias.filter((a) => norm(a.nombre) === nombre && (norm(a.dep) === partes[0] || norm(a.ubicacion).startsWith(partes[0])));
     if (lista.length === 1) return lista[0];
+    // Ficha corta ("Lurigancho / Chosica"): todas las partes escritas están en la ubicación de una sola agencia.
+    const enUbic = indice.agencias.filter((a) => {
+      const u = String(a.ubicacion || '').split('/').map((x) => norm(x));
+      return u.length && u[u.length - 1] === nombre && partes.every((p) => u.includes(p) || norm(a.dep) === p);
+    });
+    if (enUbic.length === 1) return enUbic[0];
     return null;
   }
   const porNombre = indice.agencias.filter((a) => norm(a.nombre) === n);

@@ -40,6 +40,10 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.34.1
+
+- **Dirección de la agencia Shalom con ficha corta**: al pegar o escribir el destino como "Lurigancho / Chosica" o "Lima / Lurigancho / Chosica" (no solo "Lima / Lima / Lurigancho / Chosica"), la dirección de esa agencia se llena sola en el ticket. Solo con Shalom.
+
 ## Novedades v1.34.0
 
 - **Aviso de agencia confirmada**: después de pegar agencias Shalom en un chat, MultiChat mira las respuestas del cliente (solo en la cuenta que tienes abierta). Si confirma ("sí, correcto", "la 2", "2️⃣" o el nombre de la agencia), sale el aviso *✅ … confirmó la agencia … · 🖨 Imprimir ticket*; al hacer clic se abre su chat y el ticket con Shalom, el destino, la dirección de la agencia y los datos que el cliente escribió (nombre, DNI, celular). Nada se imprime solo.

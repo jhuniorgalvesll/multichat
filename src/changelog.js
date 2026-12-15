@@ -3,6 +3,10 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.34.1',
+    items: ['🏢 La dirección de la agencia Shalom se llena sola también con la ficha corta (por ejemplo "Lurigancho / Chosica" o "Lima / Lurigancho / Chosica"), además de la ficha completa "Lima / Lima / Lurigancho / Chosica". Solo con Shalom.'],
+  },
+  {
     version: '1.34.0',
     items: [
       '✅ Aviso cuando el cliente confirma la agencia: después de mandarle agencias Shalom, si responde "sí, correcto", "la 2" o el nombre de la agencia, aparece "Cliente confirmó la agencia X · 🖨 Imprimir ticket". Un clic y se abre el ticket ya lleno con la agencia, su dirección y los datos que el cliente escribió en el chat (nombre, DNI, celular). Tú revisas e imprimes.',
