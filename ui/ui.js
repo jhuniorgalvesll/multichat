@@ -2111,7 +2111,7 @@ const UPDATE_TEXT = {
   downloading: ['Descargando la versión {v}…', 'Te avisaremos cuando esté lista.', ''],
   ready: ['Versión {v} lista', 'Pulsa "Actualizar ahora": MultiChat se cierra unos segundos y vuelve a abrirse solo, con tus cuentas. O se instala sola la próxima vez que lo abras.', 'Actualizar ahora'],
   latest: ['Tienes la última versión', 'Las actualizaciones se revisan solas.', 'Buscar de nuevo'],
-  error: ['No se pudo revisar', 'Revisa tu conexión a internet.', 'Intentar de nuevo'],
+  error: ['No se pudo revisar o descargar', 'Se vuelve a intentar solo cada 10 minutos. Si sigue igual, baja el instalador: se instala encima y conserva tus cuentas.', 'Intentar de nuevo'],
   dev: ['Actualizaciones automáticas', 'Funcionan en la app instalada.', ''],
 };
 
@@ -2123,6 +2123,7 @@ function showUpdateState(update) {
   $('update-sub').textContent = sub;
   $('update-action').textContent = action;
   $('update-action').hidden = !action;
+  $('update-download').hidden = status !== 'error';
 }
 
 async function loadAbout() {
@@ -2130,6 +2131,7 @@ async function loadAbout() {
   $('about-version').textContent = `Versión ${info.version}`;
   $('creator-rights').textContent = `© ${info.year} ${info.creator}. Todos los derechos reservados.`;
   showUpdateState(info.update);
+  pintarEquipos(info.equipos || [], info.version, info.update && info.update.latest);
   $('changelog').replaceChildren(...info.changelog.slice(0, 5).map((entry, i) => {
     const box = document.createElement('div');
     box.className = 'change';
@@ -2252,6 +2254,25 @@ function closeUpdatePopup() {
   updatePopupOpen = false;
   $('update-modal').hidden = true;
   api.setOverlay(false);
+}
+$('update-download').addEventListener('click', () => api.updateDownload());
+// Versión de cada PC que usa la misma carpeta de "Mismos ajustes en varias PCs".
+function pintarEquipos(lista, propia, ultima) {
+  $('equipos-card').hidden = lista.length < 2;
+  if (lista.length < 2) return;
+  const num = (v) => String(v).split('.').map(Number);
+  const mayor = (a, b) => { const x = num(a); const y = num(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+  const top = [propia, ultima, ...lista.map((e) => e.version)].filter(Boolean).reduce((m, v) => (mayor(v, m) ? v : m));
+  $('equipos-list').replaceChildren(...lista.map((e) => {
+    const row = Object.assign(document.createElement('div'), { className: 'equipo-row' });
+    const atrasada = mayor(top, e.version);
+    row.append(
+      Object.assign(document.createElement('b'), { textContent: `${e.pc}${e.estaPC ? ' (esta PC)' : ''}` }),
+      Object.assign(document.createElement('span'), { className: atrasada ? 'equipo-viejo' : 'equipo-ok', textContent: atrasada ? `⚠ v${e.version} · atrasada` : `✓ v${e.version}` }),
+      Object.assign(document.createElement('small'), { textContent: `visto ${new Date(e.at).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` }),
+    );
+    return row;
+  }));
 }
 $('upd-ok').addEventListener('click', closeUpdatePopup);
 $('update-modal').addEventListener('keydown', (e) => {

@@ -21,7 +21,8 @@ const macDownloadUrl = (version) => `${RELEASES}/download/v${version}/MultiChat-
 const CACHE_DIR = 'multichat-updater'; // = updaterCacheDirName de electron-builder
 
 let updater = null;
-let state = { status: 'idle', version: '' }; // idle | checking | downloading | ready | latest | error | dev
+let state = { status: 'idle', version: '', fallos: 0, latest: '' }; // idle | checking | downloading | ready | latest | error | dev
+let reintento = null;
 let askedFor = '';
 let getWindow = () => null;
 let onChange = () => {};
@@ -46,6 +47,7 @@ function load() {
   updater.autoInstallOnAppQuit = false; // se instala al abrir, nunca al cerrar ni con la app abierta
   updater.on('checking-for-update', () => set({ status: 'checking' }));
   updater.on('update-available', (info) => {
+    set({ latest: info.version });
     if (!MAC) return set({ status: 'downloading', version: info.version });
     // Mac: lista para descargar desde el aviso.
     set({ status: 'ready', version: info.version });
@@ -53,10 +55,16 @@ function load() {
     askedFor = info.version;
     notify(info.version);
   });
-  updater.on('update-not-available', () => set({ status: 'latest' }));
-  updater.on('error', () => set({ status: 'error' }));
+  updater.on('update-not-available', () => set({ status: 'latest', fallos: 0 }));
+  // Si no se pudo revisar o descargar (internet cortado, antivirus, disco lleno), se vuelve a intentar a los
+  // 10 minutos en vez de esperar una hora. Tras varios fallos la app ofrece descargar el instalador.
+  updater.on('error', () => {
+    set({ status: 'error', fallos: (state.fallos || 0) + 1 });
+    clearTimeout(reintento);
+    reintento = setTimeout(() => load().checkForUpdates().catch(() => {}), 10 * 60 * 1000);
+  });
   updater.on('update-downloaded', (info) => {
-    set({ status: 'ready', version: info.version });
+    set({ status: 'ready', version: info.version, fallos: 0 });
     if (askedFor === info.version) return;
     askedFor = info.version;
     notify(info.version);
@@ -138,7 +146,7 @@ function start(options = {}) {
   onChange = options.onChange || onChange;
   notify = options.notify || notify;
   if (!app.isPackaged || !SUPPORTED) return;
-  const check = () => load().checkForUpdates().catch(() => set({ status: 'error' }));
+  const check = () => load().checkForUpdates().catch(() => {});
   setTimeout(check, 15_000);
   setInterval(check, CHECK_EVERY);
 }
@@ -189,5 +197,7 @@ function installNow() {
 }
 
 const isNewer = (version) => newer(version, app.getVersion());
+// Página para bajar el instalador a mano (cuando la descarga automática falla varias veces).
+const DOWNLOAD_PAGE = 'https://jhuniorgalvesll.github.io/multichat/';
 
-module.exports = { start, check, checkNow, installPendingOnStart, installNow, isNewer, MAC, get state() { return state; } };
+module.exports = { DOWNLOAD_PAGE, start, check, checkNow, installPendingOnStart, installNow, isNewer, MAC, get state() { return state; } };

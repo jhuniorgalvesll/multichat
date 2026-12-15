@@ -40,6 +40,12 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.31.0
+
+- **Todas las PCs al día**: antes la versión descargada se instalaba solo al volver a abrir MultiChat o con "Actualizar ahora", y una PC que nunca se cerraba podía quedar muchas versiones atrás. Ahora, si hay una versión lista y la PC lleva 15 minutos sin mouse ni teclado, se instala sola: MultiChat se cierra unos segundos y vuelve a abrirse con las cuentas. Nunca mientras alguien trabaja. Opción en ⚙ → MultiChat Pro → *Instalar las actualizaciones solas cuando nadie usa la PC* (encendida).
+- **Descarga que falla**: si no se puede revisar o descargar, se reintenta a los 10 minutos (antes, a la hora). Tras 3 fallos seguidos avisa una vez al día con un clic para bajar el instalador (se instala encima y conserva cuentas y ajustes); en Acerca de aparece *Descargar el instalador*.
+- **Versión de cada PC**: con *Mismos ajustes en varias PCs*, cada PC deja en la carpeta compartida su nombre y versión (un archivo pequeño por PC). En Acerca de, *Tus PCs con MultiChat* muestra cada PC con ✓ o ⚠ atrasada.
+
 ## Novedades v1.30.0
 
 - **Buscador rápido (Ctrl + K)**: desde cualquier chat (o con la lupa de la barra) se abre una caja donde escribes lo que quieres hacer. Encuentra acciones (nuevo ticket, agencias, pagos de hoy, impresiones, verificar pago, RUC/DNI, ventas, envíos, mapa, ajustes, modo oscuro, no molestar, bloquear…), tus cuentas ("Ir a WhatsApp Ventas"), tus respuestas rápidas (se pegan en el chat; tú presionas Enter), los pagos y tickets de hoy por nombre, DNI, celular o N° de operación, y atajos: "agencias Huancayo" busca agencias de ese lugar; 8 u 11 dígitos consultan el DNI o RUC. Se maneja con ↑ ↓, Enter y Esc.

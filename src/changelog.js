@@ -3,6 +3,14 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.31.0',
+    items: [
+      '💻 Todas tus PCs al día: si una versión nueva ya se descargó y nadie usa la PC por 15 minutos, se instala sola (MultiChat se cierra unos segundos y vuelve a abrirse con tus cuentas). Mientras trabajas, nunca. Se puede apagar en ⚙ → MultiChat Pro.',
+      '⬇️ Si la descarga automática falla (antivirus, internet de la empresa), se reintenta cada 10 minutos y, si sigue fallando, te avisa con un botón para bajar el instalador.',
+      '🖥️ Con "Mismos ajustes en varias PCs", en Acerca de ves qué versión tiene cada PC y cuál está atrasada.',
+    ],
+  },
+  {
     version: '1.30.0',
     items: [
       '🔍 Buscador rápido (Ctrl + K): desde cualquier chat presiona Ctrl + K y escribe lo que quieres: "ticket", "agencias Huancayo", "pagos", el nombre de un cliente, una respuesta rápida, una cuenta o un RUC/DNI. Enter y listo. También con la lupa de la barra.',

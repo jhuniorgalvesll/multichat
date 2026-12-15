@@ -114,11 +114,47 @@ function pull() {
   return true;
 }
 
+// Cada PC deja en la carpeta compartida un archivito con su nombre y su versión de MultiChat, así en
+// "Acerca de" se ve si alguna PC quedó atrasada. Un archivo por PC (no se pisan entre ellas).
+const EQUIPO = (id) => `MultiChat-equipo-${id}.json`;
+let equipoEscrito = 0;
+function escribirEquipo() {
+  const dir = folder();
+  if (!dir || Date.now() - equipoEscrito < 10 * 60 * 1000) return;
+  let version = '';
+  try { version = require('electron').app.getVersion(); } catch { return; }
+  const file = path.join(dir, EQUIPO(deviceId()));
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify({ app: 'MultiChat Pro', pc: os.hostname(), version, at: Date.now() }));
+  fs.renameSync(`${file}.tmp`, file);
+  equipoEscrito = Date.now();
+}
+
+// [{ pc, version, at, estaPC }] de las PCs que usan la misma carpeta (vistas en los últimos 60 días).
+function equipos() {
+  const dir = ctx && folder();
+  if (!dir) return [];
+  const propio = EQUIPO(deviceId());
+  const lista = [];
+  try {
+    for (const name of fs.readdirSync(dir)) {
+      if (!/^MultiChat-equipo-[0-9a-f]+\.json$/.test(name)) continue;
+      try {
+        const e = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+        if (e && e.app === 'MultiChat Pro' && Date.now() - Number(e.at) < 60 * 24 * 60 * 60 * 1000) {
+          lista.push({ pc: String(e.pc || 'PC').slice(0, 40), version: String(e.version || '').slice(0, 12), at: Number(e.at), estaPC: name === propio });
+        }
+      } catch { /* archivo a medio sincronizar */ }
+    }
+  } catch { /* carpeta no disponible */ }
+  return lista.sort((a, b) => b.at - a.at);
+}
+
 function tick() {
   try {
     // Primero se toman los cambios de otra PC; si no hubo, se suben los de esta.
     if (!pull()) push();
   } catch { /* carpeta no disponible por ahora */ }
+  try { escribirEquipo(); } catch { /* sin permiso o carpeta ausente */ }
 }
 
 function start(options) {
@@ -136,4 +172,4 @@ function status() {
   return { folder: s.syncFolder || '', lastAt: s.syncLastAt || 0 };
 }
 
-module.exports = { start, tick, status, FILE };
+module.exports = { start, tick, status, equipos, FILE };

@@ -947,6 +947,11 @@ tbody tr:hover { background: var(--tab-hover); }
 .carrier-switch { display: grid; grid-template-columns: 1fr 1fr 1fr; border: 1px solid var(--bar-border); border-radius: 10px; overflow: hidden; }
 .side-panel .carrier-switch button { border: 0; border-radius: 0; padding: 9px; font-weight: 600; color: var(--muted); }
 .side-panel .carrier-switch button.on { background: var(--accent); color: #fff; }
+.equipos-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.equipo-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.equipo-row small { color: var(--muted); margin-left: auto; }
+.equipo-ok { color: #15803d; font-weight: 600; }
+.equipo-viejo { color: #b91c1c; font-weight: 700; }
 .pal-backdrop { align-items: flex-start; padding-top: 12vh; }
 .pal-card { width: min(620px, calc(100vw - 32px)); padding: 10px; display: flex; flex-direction: column; gap: 6px; }
 #pal-input { font-size: 16px; padding: 12px 14px; border-radius: 12px; }

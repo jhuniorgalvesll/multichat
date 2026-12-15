@@ -1004,6 +1004,7 @@ function openFromNotification(data) {
   if (data.kind === 'update') return win.webContents.send('ui:update-ready', { version: data.version, items: changesFor(data.version) });
   if (data.kind === 'shipdata') return openShipTicket(shipwatch.byId(data.shipId));
   if (data.kind === 'updated') return win.webContents.send('ui:about');
+  if (data.kind === 'update-error') { shell.openExternal(updater.DOWNLOAD_PAGE).catch(() => {}); return; }
   if (!data.accountId || !findAccount(data.accountId)) return;
   setActive(data.accountId);
   if (data.notifId) views.get(data.accountId)?.webContents.send('notify-open', data.notifId);
@@ -1187,6 +1188,33 @@ function mustUpdate(version, pending) {
 function forceInstallWhenIdle() {
   if (updater.MAC) return; // en Mac la descarga la hace la persona desde el aviso
   if (powerMonitor.getSystemIdleTime() >= 5 * 60) updater.installNow();
+}
+
+// Toda PC queda al día: si hay una versión descargada y nadie usa la PC hace 15 minutos (mouse y teclado quietos),
+// se instala sola. MultiChat se cierra unos segundos y vuelve a abrirse con las cuentas. Mientras trabajas, nunca.
+const IDLE_INSTALL = 15 * 60;
+function instalarSiNoSeUsa() {
+  if (updater.MAC || store.get().settings.autoUpdateIdle === false) return;
+  if (updater.state.status !== 'ready' || !updater.isNewer(updater.state.version)) return;
+  if (powerMonitor.getSystemIdleTime() < IDLE_INSTALL) return;
+  updater.installNow();
+}
+
+// La descarga automática falló varias veces (antivirus, red de la empresa, disco lleno): se avisa una vez al día con
+// la opción de bajar el instalador a mano. Instalarlo encima conserva las cuentas y ajustes.
+function avisarFalloDescarga(state) {
+  if (!state || state.status !== 'error' || (state.fallos || 0) < 3) return;
+  const s = store.get().settings;
+  if (Date.now() - (s.updateErrorNoticeAt || 0) < DAY_MS) return;
+  s.updateErrorNoticeAt = Date.now();
+  store.save();
+  notifier.show({
+    kind: 'update-error',
+    accountName: 'MultiChat Pro',
+    title: '⚠ MultiChat no pudo descargar su actualización',
+    body: `Tienes la v${app.getVersion()}. Clic para bajar el instalador nuevo: se instala encima y conserva tus cuentas.`,
+    canReply: false,
+  });
 }
 
 function updateReminder() {
@@ -2669,6 +2697,7 @@ function settingsPanel() {
         items: [
           action('about', 'Acerca de, novedades y actualizaciones', `Versión ${app.getVersion()}`),
           action('checkUpdates', 'Buscar actualizaciones'),
+          toggle('autoUpdateIdle', 'Instalar las actualizaciones solas cuando nadie usa la PC', s.autoUpdateIdle !== false, 'Después de 15 minutos sin mouse ni teclado: se cierra unos segundos y vuelve a abrirse con tus cuentas. Así todas tus PCs quedan al día.'),
           action('rate', '⭐ Calificar MultiChat'),
           action('syncFolder', '🔄 Mismos ajustes en varias PCs', s.syncFolder ? `Carpeta: ${s.syncFolder}${s.syncLastAt ? ` · último cambio ${new Date(s.syncLastAt).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}` : 'Elige una carpeta de OneDrive o Google Drive'),
           ...(s.syncFolder ? [action('syncOff', 'Dejar de compartir ajustes en esta PC')] : []),
@@ -2735,6 +2764,7 @@ function settingsDo(id, value) {
     phoneGuide: () => send('ui:phone-guide'),
     phoneWatch: () => flip('phoneWatch'),
     heavyReload: () => flip('heavyReload'),
+    autoUpdateIdle: () => flip('autoUpdateIdle'),
     onboarding: () => send('ui:onboarding'),
     rucSunat: () => send('ui:ruc', { status: 'pedir' }),
     agencias: () => send('ui:agencias', {}),
@@ -3200,8 +3230,10 @@ function registerIpc() {
     installedAt: path.dirname(app.getPath('exe')),
     update: updater.state,
     changelog: CHANGELOG,
+    equipos: sync.equipos(),
   }));
   ipcMain.handle('update:check', () => updater.check());
+  ipcMain.on('update:download', () => { shell.openExternal(updater.DOWNLOAD_PAGE).catch(() => {}); });
   ipcMain.handle('update:install-now', (_e, opts = {}) => {
     // Al terminar la cuenta regresiva: si alguien está usando la PC, se espera a que la deje un minuto.
     if (opts && opts.auto && updater.MAC) return { ok: false, wait: true };
@@ -3796,10 +3828,14 @@ function init() {
   setTimeout(maybeRatePrompt, 20_000); // después de la bienvenida del día
   setInterval(maybeRatePrompt, 30 * 60 * 1000);
   setTimeout(updateReminder, 60_000);
+  setInterval(instalarSiNoSeUsa, 60_000);
   setInterval(updateReminder, 10 * 60_000);
   updater.start({
     getWindow: () => win,
-    onChange: (state) => { if (win && !win.isDestroyed()) win.webContents.send('update:state', state); },
+    onChange: (state) => {
+      if (win && !win.isDestroyed()) win.webContents.send('update:state', state);
+      avisarFalloDescarga(state);
+    },
     // Aviso encima de la app (sin cerrarla). Si la app está oculta en la bandeja, una notificación chiquita.
     notify: (version) => {
       if (versionsBehind(version) >= 3) { updateReminder(); return; }
