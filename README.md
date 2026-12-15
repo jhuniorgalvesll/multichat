@@ -40,6 +40,10 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.32.1
+
+- **Ticket sin datos de pago**: se quitaron del ticket de envío los campos *Pago del cliente* y *N° de operación*, y la línea "PAGO: … OP. …" de la etiqueta impresa. El N° de operación se sigue viendo y copiando en *Pagos de hoy* y con Ctrl + K.
+
 ## Novedades v1.32.0
 
 - **N° de operación automático desde la captura del cliente**: el aviso de Yape en el celular no trae el N° de operación, pero la captura que manda el cliente sí. Si hoy llegó un pago (de las últimas 3 horas) sin N° de operación, las capturas verticales que se ven en el chat abierto se leen con el lector de texto de Windows (en la PC, sin internet): monto, código de seguridad, hora y N° de operación. Si el monto coincide y el código de seguridad también (o, sin código, la hora está a menos de 15 minutos), el N° queda guardado en ese pago de *Pagos de hoy*, listo para copiar con un clic y pegar en el sistema de boletas (por ejemplo Rapifac → Nro Op). Solo se leen imágenes que ya están en pantalla, cada una una vez y como máximo 12 por minuto; no se descarga ni se envía nada. Solo en Windows.

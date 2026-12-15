@@ -1088,7 +1088,7 @@ const TICKET_PANEL_COMPACT = 430;
 const WIDE_SCREEN = 1500;
 const TICKET_FIELDS = [
   'profileId', 'channel', 'name', 'dni', 'phone', 'destination', 'agent', 'address', 'district',
-  'reference', 'reference2', 'note', 'orderNumber', 'operation',
+  'reference', 'reference2', 'note', 'orderNumber',
 ];
 // Datos del remitente editables en cada ticket → campo del remitente del que se llenan.
 const TICKET_SENDER_FIELDS = {
@@ -1123,7 +1123,6 @@ function ticketData() {
   const data = { carrier: ticketCarrier === 'Otra' ? $('ticket-carrierName').value.trim() : ticketCarrier };
   for (const field of TICKET_FIELDS) data[field] = $(`ticket-${field}`).value;
   for (const field of Object.keys(TICKET_SENDER_FIELDS)) data[field] = $(`ticket-${field}`).value;
-  data.payInfo = ticketPayInfo();
   if (ticketCarrier === 'Olva') {
     data.olvaMode = olvaMode;
     // Lo escrito en los campos ocultos se guarda en el formulario (por si se cambia de tipo), pero no se imprime.
@@ -1133,59 +1132,6 @@ function ticketData() {
   return data;
 }
 
-
-// ---------- Pago del cliente en el ticket (con su N° de operación, para la boleta o factura) ----------
-let ticketPays = [];
-let ticketPayTocado = false; // el usuario eligió el pago a mano: ya no se cambia solo
-let ticketPayGuardado = ''; // "Yape · S/ 50.00" de un ticket ya impreso que se está corrigiendo
-const payTexto = (p) => `${p.app} · S/ ${p.amount.toFixed(2)}`;
-function ticketPayInfo() {
-  const v = $('ticket-payAt').value;
-  if (v === 'guardado') return ticketPayGuardado;
-  const p = ticketPays.find((x) => String(x.at) === v);
-  return p ? payTexto(p) : '';
-}
-async function cargarPagosTicket(prefill = {}) {
-  ticketPays = await api.payForTicket($('ticket-name').value).catch(() => []);
-  ticketPayGuardado = prefill.payInfo || '';
-  const opts = [new Option('— Sin pago —', '')];
-  if (ticketPayGuardado) opts.push(new Option(`${ticketPayGuardado} (de este ticket)`, 'guardado'));
-  for (const p of ticketPays) opts.push(new Option(`${payTexto(p)} · ${p.name} · ${hhmm(p.at)}${p.operation ? ` · Op. ${p.operation}` : ''}`, String(p.at)));
-  $('ticket-payAt').replaceChildren(...opts);
-  if (ticketPayGuardado) $('ticket-payAt').value = 'guardado';
-  else if (ticketPays[0] && ticketPays[0].score > 0) elegirPagoTicket(ticketPays[0]);
-}
-function elegirPagoTicket(p) {
-  $('ticket-payAt').value = p ? String(p.at) : '';
-  if (p && p.operation) $('ticket-operation').value = p.operation;
-  updateTicketPreview();
-}
-$('ticket-payAt').addEventListener('change', () => {
-  ticketPayTocado = true;
-  const p = ticketPays.find((x) => String(x.at) === $('ticket-payAt').value);
-  if (p) $('ticket-operation').value = p.operation || '';
-  else if (!$('ticket-payAt').value) $('ticket-operation').value = '';
-  updateTicketPreview();
-});
-// Al escribir el nombre del destinatario se sugiere su pago (si no se eligió uno a mano).
-$('ticket-name').addEventListener('change', async () => {
-  if (ticketPayTocado || $('ticket-payAt').value) return;
-  ticketPays = await api.payForTicket($('ticket-name').value).catch(() => ticketPays);
-  if (ticketPays[0] && ticketPays[0].score > 0) elegirPagoTicket(ticketPays[0]);
-});
-// El N° de operación escrito a mano también queda guardado en el pago (para copiarlo después en la boleta).
-$('ticket-operation').addEventListener('change', () => {
-  const p = ticketPays.find((x) => String(x.at) === $('ticket-payAt').value);
-  const op = $('ticket-operation').value.replace(/\D/g, '');
-  if (p && op && op !== p.operation) { p.operation = op; api.paySetOperation(p.at, op); }
-});
-$('ticket-op-copy').addEventListener('click', () => {
-  const op = $('ticket-operation').value.replace(/\D/g, '');
-  if (!op) return;
-  navigator.clipboard.writeText(op);
-  $('ticket-op-copy').textContent = '✓';
-  setTimeout(() => { $('ticket-op-copy').textContent = '📋'; }, 1500);
-});
 
 function fillSenderFields() {
   const profile = ticketProfiles.find((p) => p.id === $('ticket-profileId').value) || ticketProfiles[0] || {};
@@ -1315,8 +1261,6 @@ async function openTicketPanel({ accountId = null, channel = 'WhatsApp', prefill
   // Al corregir un ticket ya impreso se respetan también los datos del remitente que tenía.
   if (editPrint) for (const field of Object.keys(TICKET_SENDER_FIELDS)) if (typeof prefill[field] === 'string') $(`ticket-${field}`).value = prefill[field];
   $('ticket-channel').value = channel;
-  ticketPayTocado = false;
-  await cargarPagosTicket(editPrint ? prefill : {});
   const detected = Object.keys(prefill).filter((k) => TICKET_LABELS[k] && prefill[k]).map((k) => TICKET_LABELS[k]);
   $('ticket-detected').hidden = !detected.length && !missing.length && !editPrint;
   $('ticket-detected').textContent = editPrint
