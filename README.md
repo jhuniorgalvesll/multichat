@@ -40,9 +40,13 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.36.1
+
+- **Shalom Pro en ventana aparte**: ya no queda como pestaña fija. Se abre como ventana cuando registras un envío (al imprimir el ticket Shalom o con *📦 Registrar en Shalom Pro*) y la cierras al terminar. La sesión de Shalom Pro sigue guardada (si tenías la pestaña de la versión anterior, se quita sola y se usa la misma sesión). Clic derecho en la ventana: *🔑 Avisar al cliente* y *📲 Pegar el mensaje en su chat*. Para abrirla a mano: ⚙ → MultiChat Pro → *📦 Abrir Shalom Pro*.
+
 ## Novedades v1.36.0
 
-- **Shalom Pro paso a paso**: al imprimir o guardar en PDF un ticket Shalom nuevo (sin N° de orden), se abre la pestaña *Shalom Pro* y entra a *Registra*. Luego MultiChat acompaña cada pantalla:
+- **Shalom Pro paso a paso**: al imprimir o guardar en PDF un ticket Shalom nuevo (sin N° de orden), se abre *Shalom Pro* y entra a *Registra*. Luego MultiChat acompaña cada pantalla:
   1. *¿Qué tipo de producto?* → eliges tú el tamaño y *Continuar*.
   2. *¿A dónde deseas enviar?* → MultiChat elige **Origen: LIMA / CAÑETE / MALA / MALA** y el **Destino** de la ficha del ticket (p. ej. AREQUIPA / AREQUIPA / AREQUIPA / AV PARRA 379).
   3. *¿Quién recibirá el envío?* → MultiChat escribe el **DNI**; Shalom completa nombre y celular. Si Shalom no conoce el DNI, se llenan nombres, apellidos y celular del ticket. Tus datos de remitente no se tocan.

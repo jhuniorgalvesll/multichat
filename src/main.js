@@ -1753,10 +1753,7 @@ async function printTicket(input, { pdf = false, printer = '', reprint = false, 
     let chat = '';
     let chatAccountId = activeId;
     const view = views.get(activeId);
-    const enPro = findAccount(activeId)?.service === 'shalompro';
-    // Impreso desde la pestaña Shalom Pro: el chat es el del cliente que se estaba registrando.
-    if (enPro && proPendiente && Date.now() - proPendiente.at < 60 * 60_000) ({ chat, accountId: chatAccountId } = proPendiente);
-    else if (view && !locked) chat = await openChatTitle(view.webContents);
+    if (view && !locked) chat = await openChatTitle(view.webContents);
     if (!editId || !paylog.updatePrint(String(editId), ticket, { pdf })) {
       paylog.addPrint(ticket, { pdf, chat, accountId: chatAccountId });
       try { ventasmapa.registrar(ticket); } catch { /* el mapa es opcional */ }
@@ -2477,13 +2474,6 @@ async function showEditMenu(wc, params) {
     );
   }
   const selection = params.selectionText.trim();
-  if (findAccount(accountId)?.service === 'shalompro') {
-    template.push(
-      { label: '🔑 Avisar al cliente: N° de orden y clave de esta pantalla', click: () => claveDesdePantalla(wc, selection) },
-      ...(proPendiente && proPendiente.texto ? [{ label: `📲 Pegar la clave en el chat de ${String(proPendiente.chat || 'el cliente').slice(0, 30)}`, click: () => enviarClaveShalomPro() }] : []),
-      { type: 'separator' },
-    );
-  }
   template.push(
     {
       label: selection ? '✨ Sugerir respuesta con IA para lo seleccionado' : '✨ Sugerir respuesta con IA…',
@@ -2853,6 +2843,7 @@ function settingsPanel() {
           action('syncFolder', '🔄 Mismos ajustes en varias PCs', s.syncFolder ? `Carpeta: ${s.syncFolder}${s.syncLastAt ? ` · último cambio ${new Date(s.syncLastAt).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}` : 'Elige una carpeta de OneDrive o Google Drive'),
           ...(s.syncFolder ? [action('syncOff', 'Dejar de compartir ajustes en esta PC')] : []),
           action('agencias', '🏢 Buscar agencias Shalom por lugar'),
+          action('shalomPro', '📦 Abrir Shalom Pro', 'Se abre en una ventana aparte; la cierras al terminar'),
           toggle('shalomProAuto', '📦 Al imprimir un ticket Shalom, abrir Shalom Pro para registrarlo', s.shalomProAuto !== false, 'MultiChat pone origen Mala, destino y DNI; tú eliges el tamaño, la declaración, la clave y presionas Registrar'),
           action('mapaVentas', '🗺️ Mapa de tus ventas', 'A qué departamentos envías más (de tus tickets)'),
           action('rucSunat', '🔎 Consultar RUC (SUNAT) o DNI (gratis)'),
@@ -2918,6 +2909,7 @@ function settingsDo(id, value) {
     heavyReload: () => flip('heavyReload'),
     autoUpdateIdle: () => flip('autoUpdateIdle'),
     shalomProAuto: () => flip('shalomProAuto'),
+    shalomPro: () => abrirVentanaPro(),
     onboarding: () => send('ui:onboarding'),
     rucSunat: () => send('ui:ruc', { status: 'pedir' }),
     agencias: () => send('ui:agencias', {}),
@@ -3894,30 +3886,70 @@ async function avisarEnvio(printId, texto) {
 let proPendiente = null; // sesión de registro: { datos, chat, accountId, at, h, clave, agencia, direccion, avisado, texto }
 let proTimer = null;
 let proOcupado = false;
-function cuentaShalomPro(crear) {
-  let acc = openAccounts().find((a) => a.service === 'shalompro');
-  if (!acc && crear) {
-    acc = { id: `shalompro-${Date.now().toString(36)}`, service: 'shalompro', name: 'Shalom Pro', keepAlive: true, muted: true };
-    accounts().push(acc);
+// Shalom Pro se abre en una ventana aparte (no como pestaña): aparece para registrar y la cierras al terminar.
+// La sesión (tu usuario de Shalom Pro) queda guardada en la PC. Si antes había una pestaña Shalom Pro, se usa
+// su misma sesión para no tener que volver a entrar, y la pestaña se quita.
+let proWin = null;
+function particionPro() {
+  const settings = store.get().settings;
+  const viejas = accounts().filter((a) => a.service === 'shalompro');
+  if (viejas.length) {
+    if (!settings.shalomProPartition) settings.shalomProPartition = `persist:${viejas[0].id}`;
+    store.get().accounts = accounts().filter((a) => a.service !== 'shalompro');
+    for (const v of viejas) destroyView(v.id);
     store.save();
+    pushState();
   }
-  return acc;
+  return settings.shalomProPartition || 'persist:shalompro';
+}
+function abrirVentanaPro() {
+  if (proWin && !proWin.isDestroyed()) {
+    if (proWin.isMinimized()) proWin.restore();
+    proWin.show();
+    proWin.focus();
+    return proWin;
+  }
+  const ses = session.fromPartition(particionPro());
+  setupSession(ses);
+  proWin = new BrowserWindow({
+    width: 1180, height: 840, minWidth: 760, minHeight: 560, title: 'Shalom Pro', icon: ICON, autoHideMenuBar: true,
+    webPreferences: { session: ses, contextIsolation: true, sandbox: true, spellcheck: false },
+  });
+  const wc = proWin.webContents;
+  wc.setWindowOpenHandler(({ url }) => (hostMatches(url, ['shalom.pe', 'shalom.com.pe'])
+    ? { action: 'allow', overrideBrowserWindowOptions: { width: 900, height: 720, autoHideMenuBar: true, icon: ICON, parent: proWin } }
+    : (safeOpenExternal(url), { action: 'deny' })));
+  wc.on('will-navigate', (e, url) => { if (!hostMatches(url, ['shalom.pe', 'shalom.com.pe', 'google.com', 'gstatic.com']) && !/^file:/.test(url)) { e.preventDefault(); safeOpenExternal(url); } });
+  wc.on('context-menu', (_e, params) => menuPro(wc, params));
+  wc.on('page-title-updated', (e) => { e.preventDefault(); proWin.setTitle('Shalom Pro · MultiChat'); });
+  proWin.on('closed', () => { proWin = null; });
+  wc.loadURL(SERVICES_PRO_URL());
+  return proWin;
+}
+const SERVICES_PRO_URL = () => shalompro.URL;
+function menuPro(wc, params) {
+  const sel = String(params.selectionText || '').trim();
+  const template = [
+    { label: '🔑 Avisar al cliente: N° de orden y clave de esta pantalla', click: () => claveDesdePantalla(wc, sel) },
+    ...(proPendiente && proPendiente.texto ? [{ label: `📲 Pegar el mensaje en el chat de ${String(proPendiente.chat || 'el cliente').slice(0, 30)}`, click: () => enviarClaveShalomPro() }] : []),
+    { type: 'separator' },
+    ...(params.isEditable ? [{ role: 'cut', label: 'Cortar' }, { role: 'copy', label: 'Copiar' }, { role: 'paste', label: 'Pegar' }] : [{ role: 'copy', label: 'Copiar', enabled: Boolean(sel) }]),
+    { type: 'separator' },
+    { label: 'Volver a cargar', click: () => wc.reload() },
+  ];
+  Menu.buildFromTemplate(template).popup({ window: BrowserWindow.fromWebContents(wc) || undefined });
 }
 // Empieza a registrar este ticket en Shalom Pro. `ctx` = { chat, accountId } del cliente (si ya se sabe).
 async function llenarShalomPro(t, ctx = null) {
   if (locked) return { ok: false };
   let chat = ctx ? ctx.chat || '' : '';
   let accountId = ctx ? ctx.accountId || '' : '';
-  const desde = findAccount(activeId);
-  if (!ctx && desde && desde.service !== 'shalompro' && views.get(activeId)) {
+  if (!ctx && views.get(activeId)) {
     accountId = activeId;
     chat = await openChatTitle(views.get(activeId).webContents).catch(() => '');
   }
-  const acc = cuentaShalomPro(true);
-  showWindow();
-  setActive(acc.id);
-  const view = views.get(acc.id) || createView(acc);
-  if (!view) return { ok: false, error: 'No se pudo abrir Shalom Pro.' };
+  const ventana = abrirVentanaPro();
+  if (!ventana) return { ok: false, error: 'No se pudo abrir Shalom Pro.' };
   const agencia = shalomagencias.agenciaPorDestino(t.destination || '') || null;
   const origenTxt = store.get().settings.shalomProOrigen || shalompro.ORIGEN;
   const origen = shalomagencias.agenciaPorDestino(origenTxt);
@@ -3936,7 +3968,7 @@ async function llenarShalomPro(t, ctx = null) {
   clearInterval(proTimer);
   proTimer = setInterval(pasoShalomPro, 1500);
   pasoShalomPro();
-  view.webContents.focus();
+  ventana.focus();
   notifier.show({
     kind: 'vip-info', accountName: 'Shalom Pro', canReply: false,
     title: `📦 Registrando a ${datos.nombre.split(' ')[0] || 'tu cliente'} en Shalom Pro`,
@@ -3947,8 +3979,7 @@ async function llenarShalomPro(t, ctx = null) {
 // Cada 1,5 s mira en qué paso está Shalom Pro y llena lo que toca (una sola vez cada cosa).
 async function pasoShalomPro() {
   const p = proPendiente;
-  const acc = cuentaShalomPro(false);
-  const view = acc && views.get(acc.id);
+  const view = proWin && !proWin.isDestroyed() ? proWin : null;
   if (!p || p.avisado || !view || locked || Date.now() - p.at > 40 * 60_000) { clearInterval(proTimer); return; }
   if (proOcupado || view.webContents.isLoading()) return;
   proOcupado = true;
@@ -4137,6 +4168,7 @@ function init() {
   const data = store.get();
   locked = Boolean(data.lock);
 
+  particionPro(); // la pestaña Shalom Pro de la versión anterior pasa a ser ventana aparte (misma sesión)
   // Al abrir solo se cargan la última cuenta usada y las marcadas como "siempre activa".
   for (const acc of openAccounts()) {
     if (acc.keepAlive) createView(acc);

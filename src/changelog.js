@@ -3,6 +3,10 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.36.1',
+    items: ['🪟 Shalom Pro ahora se abre en una ventana aparte (no como pestaña fija): aparece al registrar un envío y la cierras cuando terminas. Tu sesión de Shalom Pro sigue guardada. Para abrirla a mano: ⚙ → MultiChat Pro → "📦 Abrir Shalom Pro".'],
+  },
+  {
     version: '1.36.0',
     items: [
       '📦 Shalom Pro paso a paso, como lo haces tú: al imprimir (o guardar en PDF) un ticket Shalom, se abre Shalom Pro en "Registra". Tú eliges el tamaño y Continuar; MultiChat elige Origen (LIMA / CAÑETE / MALA / MALA) y el Destino del ticket, y escribe el DNI del cliente (si Shalom no lo conoce, también nombres, apellidos y celular). La declaración jurada, la clave de 4 dígitos y Registrar los haces tú.',

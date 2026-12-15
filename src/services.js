@@ -46,13 +46,6 @@ module.exports = {
     url: 'https://discord.com/app',
     color: '#5865F2',
   },
-  shalompro: {
-    name: 'Shalom Pro',
-    short: 'SP',
-    url: 'https://pro.shalom.pe/home',
-    color: '#E4002B',
-    popupHosts: ['shalom.pe', 'shalom.com.pe'],
-  },
   slack: {
     name: 'Slack',
     short: 'SL',
