@@ -3535,7 +3535,7 @@ $('ag-close').addEventListener('click', closeAgencias);
   titulo.addEventListener('dblclick', () => { dx = 0; dy = 0; mover(); });
 })();
 $('ag-modal').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAgencias(); });
-api.onAgencias((d) => openAgencias(d && d.lugar, d && d.direccion, Boolean(d && d.cambios)));
+api.onAgencias((d) => openAgencias(d && d.lugar, d && d.direccion, Boolean(d && d.cambios), (d && d.carrier) || ''));
 
 // -- Mapa de tus ventas (departamentos según los tickets impresos) --
 let mapaOpen = false;
@@ -3899,7 +3899,8 @@ function itemsPaleta(q) {
   const digitos = q.replace(/\D/g, '');
   // Atajos con lo escrito: "agencias Huancayo", un RUC (11 dígitos) o DNI (8 dígitos).
   const lugar = /^(agencias?|shalom|agencia shalom)\s+(.{3,})$/i.exec(q.trim());
-  if (lugar) items.push({ ico: '🏢', label: `Agencias Shalom en ${lugar[2]}`, grupo: 'Buscar', run: () => openAgencias(lugar[2]) });
+  if (lugar) items.push({ ico: '🏢', label: `Agencias Shalom en ${lugar[2]}`, grupo: 'Buscar', run: () => openAgencias(lugar[2], '', false, 'Shalom') });
+  if (lugar) items.push({ ico: '🏢', label: `Agencias Olva en ${lugar[2]}`, grupo: 'Buscar', run: () => openAgencias(lugar[2], '', false, 'Olva') });
   if (/^\d{8}$|^\d{11}$/.test(q.trim())) {
     items.push({ ico: '🔎', label: `Consultar ${digitos.length === 11 ? 'RUC' : 'DNI'} ${digitos}`, grupo: 'SUNAT', run: () => { api.settingsDo('rucSunat'); setTimeout(() => { $('ruc-num').value = digitos; $('ruc-form').requestSubmit(); }, 150); } });
   }

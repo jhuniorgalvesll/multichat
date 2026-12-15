@@ -40,6 +40,10 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.39.1
+
+- **Agencias Olva desde el clic derecho**: *📝 Pedir datos de envío → Buscar agencias Olva*, y con un lugar seleccionado en el chat, *Ver agencias Olva en …*. También en el buscador rápido (Ctrl+K) escribiendo "olva".
+
 ## Novedades v1.39.0
 
 - **Agencias Olva (tiendas y agentes)**: el buscador de agencias tiene un selector *Shalom | Olva* que se pone solo según la empresa del ticket. Con Olva aparecen todas sus tiendas y agentes del Perú (lista oficial de Olva), diferenciados, con horario y estado *Abierto/Cerrado ahora*; pestañas Todo / Tiendas / Agentes; si en el distrito no hay, muestra las más cercanas.

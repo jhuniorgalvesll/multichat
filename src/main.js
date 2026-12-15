@@ -1651,7 +1651,8 @@ async function pasteShippingInfo() {
 function shippingFormItems() {
   return [
     { label: '📋 Opciones de envío (para que el cliente elija)', click: () => pasteShippingInfo() },
-    { label: '🏢 Buscar agencias Shalom por lugar…', click: () => win.webContents.send('ui:agencias', {}) },
+    { label: '🏢 Buscar agencias Shalom por lugar…', click: () => win.webContents.send('ui:agencias', { carrier: 'Shalom' }) },
+    { label: '🏢 Buscar agencias Olva (tiendas y agentes)…', click: () => win.webContents.send('ui:agencias', { carrier: 'Olva' }) },
     { type: 'separator' },
     { label: 'Formulario Shalom (agencia)', click: () => pasteShippingForm('Shalom') },
     { label: 'Formulario Olva (domicilio)', click: () => pasteShippingForm('Olva') },
@@ -2488,7 +2489,10 @@ async function showEditMenu(wc, params) {
     // Texto corto seleccionado sin números (p. ej. "Huancayo"): ver las agencias Shalom de ese lugar.
     ...(selection && selection.length <= 40 && !/\d/.test(selection) && /[a-záéíóúñ]{3,}/i.test(selection) ? [{
       label: `🏢 Ver agencias Shalom en "${selection.slice(0, 30)}"`,
-      click: () => win.webContents.send('ui:agencias', { lugar: selection }),
+      click: () => win.webContents.send('ui:agencias', { lugar: selection, carrier: 'Shalom' }),
+    }, {
+      label: `🏢 Ver agencias Olva en "${selection.slice(0, 30)}"`,
+      click: () => win.webContents.send('ui:agencias', { lugar: selection, carrier: 'Olva' }),
     }] : []),
     // Mensaje del cliente con su dirección ("Av. San Juan Mz A, Santiago de Surco 15058"): agencias de su distrito.
     ...(selection && (selection.length > 40 || /\d/.test(selection)) && shalomagencias.lugarDeTexto(selection) ? [{

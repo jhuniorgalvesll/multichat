@@ -3,6 +3,10 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.39.1',
+    items: ['🏢 Agencias Olva más a la mano: clic derecho en el chat → 📝 Pedir datos de envío → "Buscar agencias Olva", y al seleccionar un lugar (ej. "Huancayo") → clic derecho → "Ver agencias Olva en Huancayo". También en el buscador rápido (Ctrl+K): escribe "olva".'],
+  },
+  {
     version: '1.39.0',
     items: [
       '🏢 Agencias Olva: el buscador de agencias ahora tiene Shalom | Olva y se elige solo según la empresa del ticket. Con Olva salen todas sus tiendas y agentes del Perú (lista oficial, 433), diferenciados (🏬 Tienda / 🤝 Agente), con su horario y si están 🟢 abiertos o 🔴 cerrados ahora.',
