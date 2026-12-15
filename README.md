@@ -40,6 +40,10 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.38.1
+
+- **N° de operación de Plin (Interbank, BBVA, Scotiabank)**: las capturas casi cuadradas de *Plineo exitoso* (por ejemplo, de Interbank a tu Yape) ahora también se leen solas al abrir el chat; se reconoce el monto y la hora y el *Código de operación* queda en *Pagos de hoy* para copiarlo. Antes solo se leían las capturas alargadas de Yape, y "Enviado a Fertisem Yape" hacía creer que era un Yape.
+
 ## Novedades v1.38.0
 
 - **Mensaje completo para el cliente**: al registrar en Shalom Pro, el mensaje trae el **N° de orden**, el **código** de rastreo (MultiChat abre *Ver Detalle* solo para leerlo), la **clave de 4 dígitos** que marcaste en el teclado de Shalom (se captura en el momento en que la marcas), la agencia con su dirección y la indicación para rastrear en shalom.com.pe/rastrea. Si algo no se pudo leer, el aviso lo dice.

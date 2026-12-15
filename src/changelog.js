@@ -3,6 +3,10 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.38.1',
+    items: ['🧾 N° de operación también de los Plin de Interbank (y BBVA / Scotiabank) que llegan a tu Yape: la captura "Plineo exitoso · Código de operación 75203157" ahora se lee sola al abrir el chat del cliente y el número queda en Pagos de hoy para copiarlo a Rapifac.'],
+  },
+  {
     version: '1.38.0',
     items: [
       '🔑 El mensaje de Shalom Pro para el cliente ahora lleva todo: N° de orden, código (lo lee de "Ver Detalle"), la clave de 4 dígitos que marcaste (se captura al instante, aunque presiones Continuar enseguida), la agencia y cómo rastrear su envío.',

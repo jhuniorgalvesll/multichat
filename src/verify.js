@@ -61,10 +61,11 @@ const MONTHS = { ene: 0, feb: 1, mar: 2, abr: 3, may: 4, jun: 5, jul: 6, ago: 7,
 function parseReceipt(text) {
   const t = String(text || '').replace(/\r/g, '');
   const info = { amount: null, time: null, date: null, operation: '', code: '', app: '' };
-  if (/yape/i.test(t)) info.app = 'Yape';
-  else if (/plin|bbva|interbank|scotiabank/i.test(t)) info.app = 'Plin';
+  // Un Plin desde Interbank/BBVA/Scotiabank a un Yape dice "Plineo exitoso … Enviado a Fertisem Yape": es Plin.
+  if (/plineo|\bplin\b|interbank|bbva|scotiabank/i.test(t)) info.app = 'Plin';
+  else if (/yape/i.test(t)) info.app = 'Yape';
   // Monto: "S/ 50", "S/50.00", y lo que el lector suele confundir ("SI 50", "S/. 50").
-  const money = t.match(/S\s*[/I1l|]\s*\.?\s*(\d{1,5}(?:[.,]\d{1,2})?)\b/);
+  const money = t.match(/(?:S\s*[/I1l|]|s\s*\/)\s*\.?\s*(\d{1,5}(?:[.,]\d{1,2})?)\b/);
   if (money) info.amount = Number(money[1].replace(',', '.'));
   // Hora: "10:42 a. m.", "13:21", "07.15 p.m." (con punto solo si dice a. m. / p. m., para no confundir montos).
   for (const m of t.matchAll(/\b(\d{1,2})\s*(:|\.)\s*(\d{2})\s*(?:([ap])\.?\s*m\b\.?)?/gi)) {

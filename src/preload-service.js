@@ -192,7 +192,8 @@ webFrame.executeJavaScript(`(${patchNotification.toString()})();`);
         vistas.add(img.src);
         if (!falta) continue;
         // Las capturas de Yape/Plin son verticales (celular).
-        if (img.naturalHeight < img.naturalWidth * 1.1) continue;
+        // Capturas de Yape (alargadas) y de Plin de Interbank/BBVA (casi cuadradas); las fotos anchas se saltan.
+        if (img.naturalHeight < img.naturalWidth * 0.75) continue;
         const escala = Math.min(1, 1400 / img.naturalHeight);
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.naturalWidth * escala);
