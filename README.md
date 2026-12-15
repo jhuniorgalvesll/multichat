@@ -40,6 +40,11 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.38.0
+
+- **Mensaje completo para el cliente**: al registrar en Shalom Pro, el mensaje trae el **N° de orden**, el **código** de rastreo (MultiChat abre *Ver Detalle* solo para leerlo), la **clave de 4 dígitos** que marcaste en el teclado de Shalom (se captura en el momento en que la marcas), la agencia con su dirección y la indicación para rastrear en shalom.com.pe/rastrea. Si algo no se pudo leer, el aviso lo dice.
+- **Shalom Pro entra solo**: al iniciar sesión, tu usuario y contraseña se guardan automáticamente (cifrados con Windows, solo en esa PC; no van a otras PCs ni a la copia de seguridad). Cuando Shalom cierra la sesión por inactividad, MultiChat los escribe, marca *Recuérdame* y presiona *Iniciar sesión*, y sigue con el registro. Se borran en ⚙ → MultiChat Pro → *🔒 Olvidar usuario y contraseña de Shalom Pro*.
+
 ## Novedades v1.37.1
 
 - **Shalom Pro como ventana emergente**: se abre centrada encima de MultiChat (ya no como pestaña) al presionar *📦 Registrar en Shalom Pro* o al imprimir un ticket Shalom, y **se oculta sola** 20 segundos después de que el envío queda registrado (tiempo para descargar el rótulo) o al pegar el mensaje en el chat del cliente. La ✕ la oculta sin cerrar la sesión, así la próxima vez aparece al instante.

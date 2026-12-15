@@ -35,9 +35,36 @@ function stepScript(d, h) {
       return r.width > 0 && r.height > 0;
     };
     const PROHIBIDO = /registrar|guardar|enviar|pagar|confirmar|continuar|eliminar|borrar|cancelar|salir|cerrar sesi|descargar/;
+    // Vigía (una sola vez por página): al instante en que escribes, avisa a MultiChat la clave de 4 dígitos que
+    // marcas y el usuario/contraseña con que entras. No cambia nada de la página.
+    if (!window.__mcVigia) {
+      window.__mcVigia = true;
+      const n = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+      let ultimaClave = '', ultimoLogin = '';
+      const revisar = () => {
+        const tx = n(document.body ? document.body.innerText : '');
+        if (/clave de seguridad|clave de 4 digitos/.test(tx)) {
+          const v = [...document.querySelectorAll('input')].map((i) => String(i.value || '')).find((x) => /^\\d{4}$/.test(x));
+          if (v && v !== ultimaClave) { ultimaClave = v; console.debug('__mc_clave__' + v); }
+          return;
+        }
+        const pw = [...document.querySelectorAll('input[type=password]')].filter((i) => i.offsetParent !== null);
+        if (pw.length !== 1 || !/inicia(r)? sesion|ingresa|olvid|login|acceder/.test(tx)) return;
+        const us = [...document.querySelectorAll('input')].filter((i) => i.offsetParent !== null && !/^(hidden|checkbox|radio|submit|button|password)$/i.test(i.type || '') && (i.compareDocumentPosition(pw[0]) & Node.DOCUMENT_POSITION_FOLLOWING)).pop();
+        if (us && us.value && pw[0].value) {
+          const j = JSON.stringify({ user: us.value, pass: pw[0].value });
+          if (j !== ultimoLogin) { ultimoLogin = j; console.debug('__mc_login__' + j); }
+        }
+      };
+      // Al instante (antes de que la página cambie al presionar Iniciar sesión / Continuar) y un poquito después.
+      for (const ev of ['input', 'change', 'click', 'keyup', 'keydown', 'mousedown', 'submit']) document.addEventListener(ev, () => { try { revisar(); } catch { /* nada */ } setTimeout(revisar, 60); }, true);
+    }
     const texto = document.body ? document.body.innerText : '';
     const t = norm(texto);
     const out = { paso: 'otro', llenados: [], faltan: [], intentados: [], clave: '', orden: '', registro: '', codigo: '' };
+    // Código de rastreo (p. ej. 37JW) en cualquier pantalla (detalle del envío, rótulo).
+    const codVisto = texto.match(/C[oó]digo\\s*:?\\s*([A-Z0-9]{4})\\b/);
+    if (codVisto && (/[A-Z]/.test(codVisto[1]) || /orden/.test(t))) out.codigo = codVisto[1].toUpperCase();
 
     function etiqueta(el) {
       const partes = [el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.getAttribute('name'), el.getAttribute('formcontrolname'), el.id];
@@ -135,6 +162,13 @@ function stepScript(d, h) {
           escribir(clavePass, d.login.pass);
           out.intentados.push('login');
           out.llenados.push('usuario y contraseña');
+          if (d.autoLogin) {
+            const rec = [...document.querySelectorAll('input[type=checkbox]')].find((c) => /recuerd|mantener|record/.test(norm((c.closest('label') || c.parentElement || {}).textContent)));
+            if (rec && !rec.checked) rec.click();
+            await sleep(400);
+            const btn = [...document.querySelectorAll('button, input[type=submit], a')].find((b) => visible(b) && /^(iniciar sesion|ingresar|entrar|acceder)$/.test(norm(b.textContent || b.value)));
+            if (btn) { btn.click(); out.llenados.push('Iniciar sesión'); }
+          }
         }
         out.user = usuario ? usuario.value : '';
         out.pass = clavePass.value;
@@ -145,7 +179,11 @@ function stepScript(d, h) {
     const reg = texto.match(/N[°º]?\\s*de\\s*registro\\s*:?\\s*([A-Z0-9]{1,8})\\s*[-–]\\s*(\\d{6,12})/i);
     if (reg && /envio registrado|registro online/.test(t)) {
       out.paso = 'final'; out.registro = reg[1] + ' - ' + reg[2]; out.orden = reg[2];
-      const cod = texto.match(/C[oó]digo\\s*:?\\s*([A-Z0-9]{4})\\b/i); if (cod) out.codigo = cod[1].toUpperCase();
+      // El código (p. ej. 37JW) está en "Ver Detalle": se abre solo para leerlo (no cambia nada del envío).
+      if (!out.codigo && d.verDetalle && !h.detalle) {
+        const ver = [...document.querySelectorAll('button, a, [role="button"]')].find((b) => visible(b) && /^ver detalle$/.test(norm(b.textContent)));
+        if (ver) { out.intentados.push('detalle'); clic(ver); }
+      }
       return out;
     }
     // ---- 5. Clave de seguridad: se anota la que escribió el vendedor ----
@@ -255,11 +293,12 @@ function mensaje({ nombre, orden, clave, codigo, agencia, direccion }) {
     '',
     orden ? `🧾 *N° de orden:* ${orden}` : null,
     codigo ? `🔎 *Código:* ${codigo}` : null,
-    clave ? `🔑 *Clave de seguridad:* ${clave}` : null,
+    clave ? `🔑 *Clave de 4 dígitos:* ${clave}` : null,
     agencia ? `🏢 *Agencia:* ${agencia}` : null,
     direccion ? `📍 ${direccion}` : null,
     '',
-    'Para recogerlo lleva tu DNI y esta clave. Te avisamos cuando salga 🚚 ¡Gracias por tu compra! 😊',
+    orden && codigo ? '📲 Sigue tu envío en shalom.com.pe/rastrea con tu N° de orden y código.' : null,
+    `Para recogerlo lleva tu DNI${clave ? ' y tu clave de 4 dígitos' : ''}. ¡Gracias por tu compra! 😊`,
   ].filter((l) => l !== null).join('\n');
 }
 

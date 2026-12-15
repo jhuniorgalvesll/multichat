@@ -3928,13 +3928,20 @@ function abrirVentanaPro() {
     : (safeOpenExternal(url), { action: 'deny' })));
   wc.on('will-navigate', (e, url) => { if (!hostMatches(url, ['shalom.pe', 'shalom.com.pe', 'google.com', 'gstatic.com']) && !/^file:/.test(url)) { e.preventDefault(); safeOpenExternal(url); } });
   wc.on('context-menu', (_e, params) => menuPro(wc, params));
+  // La página avisa al instante la clave de 4 dígitos que marcas y el usuario con que entras (ver shalompro.js).
+  wc.on('console-message', (e, _level, message) => {
+    const m = String((e && e.message) || message || '');
+    if (!hostMatches(wc.getURL(), ['shalom.pe']) && !/^file:/.test(wc.getURL())) return;
+    if (m.startsWith('__mc_clave__')) { const c = m.slice(12); if (/^\d{4}$/.test(c) && proPendiente && !proPendiente.avisado) proPendiente.clave = c; }
+    else if (m.startsWith('__mc_login__')) { try { const j = JSON.parse(m.slice(12)); if (j.user && j.pass) proTecleado = { user: String(j.user).slice(0, 80), pass: String(j.pass).slice(0, 200) }; } catch { /* nada */ } }
+  });
   wc.on('page-title-updated', (e) => { e.preventDefault(); proWin.setTitle('Shalom Pro · MultiChat'); });
   proWin.once('ready-to-show', () => { if (proWin && !proWin.isDestroyed()) proWin.show(); });
   // La ✕ la oculta (no la cierra): la próxima vez aparece al instante y con la sesión abierta.
   proWin.on('close', (e) => { if (!quitting) { e.preventDefault(); proWin.hide(); } });
   proWin.on('closed', () => { proWin = null; clearInterval(proTimer); });
   clearInterval(proTimer);
-  proTimer = setInterval(pasoShalomPro, 1500);
+  proTimer = setInterval(pasoShalomPro, 1000);
   wc.loadURL(SERVICES_PRO_URL());
   return proWin;
 }
@@ -3997,24 +4004,19 @@ function loginPro() {
 }
 let proLoginVisto = false; // ya se avisó que Shalom cerró la sesión
 let proTecleado = null; // lo que escribiste en el inicio de sesión (para ofrecer guardarlo)
-async function ofrecerGuardarLogin() {
+// Entraste a Shalom Pro: tu usuario y contraseña se guardan en esta PC (cifrados con Windows) para la próxima vez.
+function guardarLoginAuto() {
   const datos = proTecleado;
   proTecleado = null;
   const s = store.get().settings;
-  if (!datos || !datos.user || !datos.pass || s.shalomProLoginNo || !safeStorage.isEncryptionAvailable()) return;
+  if (!datos || !datos.user || !datos.pass || !safeStorage.isEncryptionAvailable()) return;
   const g = loginPro();
   if (g && g.user === datos.user && g.pass === datos.pass) return;
-  const { response } = await dialog.showMessageBox(proWin && !proWin.isDestroyed() ? proWin : win, {
-    type: 'question', title: 'Shalom Pro',
-    message: '¿Guardar tu usuario y contraseña de Shalom Pro en esta PC?',
-    detail: 'Shalom Pro cierra la sesión después de 15 minutos sin uso. Si los guardas, MultiChat los escribe cuando eso pase y tú solo presionas Ingresar.\nSe guardan cifrados solo en esta PC: no se comparten con otras PCs ni van en la copia de seguridad.',
-    buttons: ['Guardar', 'Ahora no', 'No volver a preguntar'], defaultId: 0, cancelId: 1, noLink: true,
-  });
-  if (response === 0) s.shalomProLogin = { user: String(datos.user).slice(0, 80), pass: assistant.encryptKey(datos.pass) };
-  if (response === 2) s.shalomProLoginNo = true;
+  s.shalomProLogin = { user: datos.user, pass: assistant.encryptKey(datos.pass) };
   store.save();
+  notifier.show({ kind: 'vip-info', accountName: 'Shalom Pro', canReply: false, title: '🔒 Usuario de Shalom Pro guardado en esta PC', body: 'Cifrado con Windows. Cuando Shalom cierre la sesión, MultiChat entra solo. Para borrarlo: ⚙ → MultiChat Pro.' });
 }
-// Cada 1,5 s (mientras la ventana de Shalom Pro está abierta) mira en qué paso está y llena lo que toca.
+// Cada segundo (mientras la ventana de Shalom Pro está abierta) mira en qué paso está y llena lo que toca.
 async function pasoShalomPro() {
   const p = proPendiente && !proPendiente.avisado && Date.now() - proPendiente.at < 40 * 60_000 ? proPendiente : null;
   const view = proWin && !proWin.isDestroyed() ? proWin : null;
@@ -4022,7 +4024,7 @@ async function pasoShalomPro() {
   if (locked || proOcupado || view.webContents.isLoading() || (!view.isVisible() && !p)) return;
   proOcupado = true;
   const login = loginPro();
-  const datos = { ...(p ? p.datos : {}), login };
+  const datos = { ...(p ? p.datos : {}), login, autoLogin: Boolean(login), verDetalle: Boolean(p) };
   let r;
   try { r = await view.webContents.executeJavaScript(shalompro.stepScript(datos, p ? p.h : { login: proLoginVisto ? 1 : 0 }), true); } catch { r = null; } finally { proOcupado = false; }
   if (!r || (p && proPendiente !== p)) return;
@@ -4037,22 +4039,28 @@ async function pasoShalomPro() {
         notifier.show({
           kind: 'vip-info', accountName: 'Shalom Pro', canReply: false,
           title: '🔒 Shalom Pro cerró la sesión por seguridad',
-          body: login ? 'Ya puse tu usuario y contraseña: presiona Ingresar y sigo con el registro.' : 'Ingresa de nuevo con tu usuario y sigo con el registro.',
+          body: login ? 'Estoy entrando con tu usuario guardado y sigo con el registro.' : 'Ingresa de nuevo con tu usuario (lo guardo para la próxima) y sigo con el registro.',
         });
       }
     }
     return;
   }
-  if (proLoginVisto) { proLoginVisto = false; ofrecerGuardarLogin().catch(() => {}); }
+  if (proLoginVisto) { proLoginVisto = false; guardarLoginAuto(); }
+  else if (proTecleado && r.paso !== 'otro') guardarLoginAuto();
   if (!p) return;
   for (const k of r.intentados) p.h[k] = (p.h[k] || 0) + 1;
   if (r.intentados.includes('dni')) p.h.dniAt = Date.now();
   p.llenados.push(...r.llenados);
   p.faltan = r.faltan;
   if (r.clave) p.clave = r.clave;
+  if (r.codigo && p.finalAt) p.codigo = r.codigo;
   p.paso = r.paso;
   if (r.llenados.length || r.faltan.length) win.webContents.send('ui:shalompro-estado', { llenados: p.llenados, faltan: p.faltan });
-  if (r.paso !== 'final' || !r.orden) return;
+  if (r.paso === 'final' && r.orden && !p.finalAt) { p.finalAt = Date.now(); p.orden = r.orden; p.registro = r.registro; }
+  if (!p.finalAt) return;
+  // Se espera hasta 8 s el código de "Ver Detalle" para mandar todo en un solo mensaje.
+  if (!p.codigo && Date.now() - p.finalAt < 8000) return;
+  r = { ...r, orden: p.orden, registro: p.registro, codigo: p.codigo || '' };
   // Envío registrado: mensaje para el cliente con la orden y la clave que escribiste.
   p.avisado = true;
   ocultarProLuego();
@@ -4062,8 +4070,9 @@ async function pasoShalomPro() {
   win.webContents.send('ui:shalompro-orden', { orden: r.orden, clave: p.clave });
   notifier.show({
     kind: 'shalompro', accountName: 'Shalom Pro', canReply: false,
-    title: `🔑 Registrado: ${p.datos.nombre.split(' ')[0] || 'cliente'} · orden ${r.orden}${p.clave ? ` · clave ${p.clave}` : ''}`,
-    body: p.chat ? `Clic para pegar el mensaje en el chat de ${p.chat} (tú presionas Enter).` : 'Mensaje copiado: pégalo en el chat del cliente con Ctrl+V.',
+    title: `🔑 Registrado: ${p.datos.nombre.split(' ')[0] || 'cliente'} · orden ${r.orden}${r.codigo ? ` · código ${r.codigo}` : ''}${p.clave ? ` · clave ${p.clave}` : ''}`,
+    body: (p.chat ? `Clic para pegar el mensaje en el chat de ${p.chat} (tú presionas Enter).` : 'Mensaje copiado: pégalo en el chat del cliente con Ctrl+V.')
+      + (!p.clave ? ' ⚠ No vi la clave de 4 dígitos: agrégala al mensaje.' : '') + (!r.codigo ? ' ⚠ No vi el código: está en el rótulo.' : ''),
   });
 }
 // Envío registrado: la ventana se oculta sola a los 20 s (tiempo para descargar el rótulo) o al pegar el mensaje

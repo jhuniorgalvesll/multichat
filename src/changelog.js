@@ -3,6 +3,13 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.38.0',
+    items: [
+      '🔑 El mensaje de Shalom Pro para el cliente ahora lleva todo: N° de orden, código (lo lee de "Ver Detalle"), la clave de 4 dígitos que marcaste (se captura al instante, aunque presiones Continuar enseguida), la agencia y cómo rastrear su envío.',
+      '🔒 Shalom Pro entra solo: tu usuario y contraseña se guardan al entrar (cifrados, solo en esta PC) y, cuando Shalom cierra la sesión, MultiChat los escribe, marca "Recuérdame" y presiona Iniciar sesión. Para borrarlos: ⚙ → MultiChat Pro.',
+    ],
+  },
+  {
     version: '1.37.1',
     items: ['🪟 Shalom Pro como ventana emergente encima de MultiChat: aparece al presionar "📦 Registrar en Shalom Pro" o al imprimir un ticket Shalom, y se oculta sola 20 segundos después de registrar el envío (o al pegar el mensaje en el chat del cliente). La ✕ también la oculta; la sesión queda abierta para la próxima vez.'],
   },
