@@ -159,4 +159,14 @@ function setOperation(at, operation) {
   return true;
 }
 
-module.exports = { setOperation, dayKey, read, addPayment, addNotification, addPrint, updatePrint, findPrint, recover, purgeOldDays };
+// Boleta o factura emitida para este pago (B001-34732).
+function setComprobante(at, doc) {
+  const data = read();
+  const p = data.payments.find((x) => x.at === at);
+  if (!p) return false;
+  p.comprobante = String(doc || '').slice(0, 30);
+  write(dayKey(), data);
+  return true;
+}
+
+module.exports = { setComprobante, setOperation, dayKey, read, addPayment, addNotification, addPrint, updatePrint, findPrint, recover, purgeOldDays };

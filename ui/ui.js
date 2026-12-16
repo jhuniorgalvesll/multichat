@@ -1155,6 +1155,87 @@ async function completarDireccionShalom() {
   $('ticket-address').classList.add('auto');
   updateTicketPreview();
 }
+// ---------- Boleta o factura en Rapifac (solo en esta PC) ----------
+let bolOpen = false;
+let bolPayAt = 0;
+let bolMonto = 0;
+let bolTipo = 'boleta';
+let bolConfig = null;
+function ponerTipoBol(t) {
+  bolTipo = t === 'factura' ? 'factura' : 'boleta';
+  for (const b of document.querySelectorAll('#bol-tipo button')) b.classList.toggle('on', b.dataset.t === bolTipo);
+  $('bol-doc-lab').textContent = bolTipo === 'factura' ? 'RUC del cliente (11 dígitos)' : 'DNI del cliente (vacío = Clientes varios)';
+  $('bol-doc').placeholder = bolTipo === 'factura' ? 'RUC (11)' : 'DNI (8) o RUC (11)';
+}
+for (const b of document.querySelectorAll('#bol-tipo button')) b.addEventListener('click', () => ponerTipoBol(b.dataset.t));
+function mostrarSetupBol(si) {
+  $('bol-setup').hidden = !si;
+  $('bol-main').hidden = si;
+  $('bol-go').textContent = si ? 'Guardar' : '🧾 Llenar en Rapifac';
+  $('bol-ajustes').hidden = si;
+  if (si && bolConfig) {
+    for (const r of document.querySelectorAll('input[name=bol-sis]')) r.checked = r.value === bolConfig.sistema;
+    $('bol-vendedor').value = bolConfig.vendedor || 'VENTA ONLINE';
+  }
+}
+async function openBoleta(payAt = 0) {
+  if (state.locked || passwordMode) return;
+  if (drawerOpen) closeDrawer();
+  const d = await api.rfDatos(payAt).catch(() => null);
+  if (!d) return;
+  bolConfig = d.config;
+  bolPayAt = d.pago ? d.pago.at : 0;
+  bolMonto = d.pago ? d.pago.amount : 0;
+  ponerTipoBol(d.doc && d.doc.length === 11 ? 'factura' : 'boleta');
+  $('bol-doc').value = d.doc || '';
+  $('bol-nombre').value = d.nombre || '';
+  $('bol-prod').value = '';
+  $('bol-cuenta').value = d.pago ? (d.pago.app === 'Yape' ? 'YAPE' : 'PLIN') : 'YAPE';
+  $('bol-op').value = d.pago ? d.pago.operation : '';
+  $('bol-info').textContent = d.pago
+    ? `Pago de ${d.pago.name} · S/ ${Number(d.pago.amount).toFixed(2)}${d.pago.chat ? ` · chat ${d.pago.chat}` : ''}. Rapifac pone el precio de tu inventario; te aviso si el total no coincide.`
+    : 'Rapifac pone el precio de tu inventario y descuenta el stock.';
+  $('bol-estado').textContent = '';
+  mostrarSetupBol(!bolConfig);
+  $('bol-modal').hidden = false;
+  if (!bolOpen) api.setOverlay(true);
+  bolOpen = true;
+  setTimeout(() => (bolConfig ? $('bol-prod') : $('bol-vendedor')).focus(), 50);
+}
+function closeBoleta() {
+  if (!bolOpen) return;
+  bolOpen = false;
+  $('bol-modal').hidden = true;
+  api.setOverlay(false);
+}
+$('bol-close').addEventListener('click', closeBoleta);
+$('bol-modal').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeBoleta(); });
+$('bol-ajustes').addEventListener('click', () => mostrarSetupBol(true));
+$('bol-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!$('bol-setup').hidden) {
+    const sistema = (document.querySelector('input[name=bol-sis]:checked') || {}).value || 'rapifac';
+    bolConfig = await api.rfConfig({ sistema, vendedor: $('bol-vendedor').value });
+    if (!bolConfig || bolConfig.sistema !== 'rapifac') { closeBoleta(); return; }
+    mostrarSetupBol(false);
+    $('bol-prod').focus();
+    return;
+  }
+  const doc = $('bol-doc').value.replace(/\D/g, '');
+  if (!$('bol-prod').value.trim()) { $('bol-estado').textContent = '⚠ Escribe al menos un producto (como lo buscas en Rapifac).'; $('bol-prod').focus(); return; }
+  $('bol-go').disabled = true;
+  const r = await api.rfLlenar({ tipo: bolTipo, doc, nombre: $('bol-nombre').value, productos: $('bol-prod').value, cuenta: $('bol-cuenta').value, op: $('bol-op').value, monto: bolMonto, payAt: bolPayAt }).catch(() => null);
+  $('bol-go').disabled = false;
+  if (r && r.ok) closeBoleta();
+  else $('bol-estado').textContent = `⚠ ${(r && r.error) || 'No se pudo abrir Rapifac.'}`;
+});
+api.onBoleta(() => openBoleta(0));
+api.onRfEstado((d) => {
+  if (!d || !d.texto) return;
+  const el = $('bol-estado');
+  if (el) el.textContent = d.texto;
+});
+
 // Olva "recojo en agencia": elegir la agencia (tienda o agente) de la lista oficial y poner su dirección.
 let dirOlvaAuto = '';
 function ponerAgenciaOlva(a) {
@@ -2461,6 +2542,12 @@ async function loadPayments() {
       else recibo.textContent = r && r.copied ? '✓ Copiada: abre el chat y pégala con Ctrl+V' : '⚠ No se pudo crear la constancia';
     });
     who.append(recibo);
+    if (state.facturacion !== 'ninguno') {
+      const bol = Object.assign(document.createElement('button'), { type: 'button', className: 'pay-chat pay-bol', textContent: p.comprobante ? `🧾 ${p.comprobante}` : '🧾 Boleta / Factura' });
+      bol.title = p.comprobante ? `Comprobante emitido: ${p.comprobante}` : 'Llenar la boleta o factura en Rapifac con este pago (tú presionas Emitir)';
+      bol.addEventListener('click', () => openBoleta(p.at));
+      who.append(bol);
+    }
     const amount = document.createElement('div');
     amount.className = 'pay-amount';
     amount.textContent = soles(p.amount);
@@ -3843,6 +3930,7 @@ const palHaz = (id) => () => api.settingsDo(id);
 const PAL_COMANDOS = [
   ['🖨', 'Nuevo ticket de envío', 'imprimir etiqueta shalom olva envio', () => openTicketPanel({})],
   ['🏢', 'Agencias Shalom', 'buscar agencia lugar', () => openAgencias('', '', false, 'Shalom')],
+  ['🧾', 'Boleta o factura en Rapifac', 'boleta factura rapifac comprobante emitir', () => openBoleta(0)],
   ['🏢', 'Agencias Olva (tiendas y agentes)', 'buscar agencia olva agente tienda lugar', () => openAgencias('', '', false, 'Olva')],
   ['💰', 'Pagos de hoy', 'yape plin cobros dinero caja', () => openDrawer('pay')],
   ['🧾', 'Impresiones de hoy', 'tickets impresos reimprimir', () => openDrawer('prints')],

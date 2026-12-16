@@ -1770,3 +1770,14 @@ body.compact .info-bar { font-size: 11px; gap: 8px; }
 
 /* Ahorro de energía: sin animaciones mientras MultiChat no está al frente */
 body.quieto *, body.quieto *::before, body.quieto *::after { animation-play-state: paused !important; }
+
+/* Boleta / factura (Rapifac) */
+.bol-card { width: min(520px, 94vw); }
+.bol-card label { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 13px; }
+.bol-card textarea { resize: vertical; font: inherit; }
+.bol-card .row { display: flex; gap: 10px; }
+.bol-card .row label { flex: 1; }
+.bol-opts { display: flex; flex-direction: column; gap: 6px; }
+.bol-opts label { flex-direction: row; align-items: center; margin-top: 0; }
+.bol-estado { font-weight: 600; }
+.pay-bol { background: color-mix(in srgb, var(--acc1l, #7c3aed) 12%, transparent); }

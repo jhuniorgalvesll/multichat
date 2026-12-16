@@ -20,6 +20,7 @@ const shipwatch = require('./shipwatch');
 const paymatch = require('./paymatch');
 const shalomtrack = require('./shalomtrack');
 const shalompro = require('./shalompro');
+const rapifac = require('./rapifac');
 const olvaagencias = require('./olvaagencias');
 const localreply = require('./localreply');
 const sunatruc = require('./sunatruc');
@@ -1991,7 +1992,7 @@ async function exportBackup() {
     exportedAt: new Date().toISOString(),
     accounts: data.accounts,
     templates: data.templates,
-    settings: { ...data.settings, shalomProLogin: undefined },
+    settings: { ...data.settings, shalomProLogin: undefined, rapifacLogin: undefined, facturacion: undefined },
   };
   fs.writeFileSync(filePath, JSON.stringify(backup, null, 2));
   dialog.showMessageBox(win, {
@@ -2204,6 +2205,7 @@ function pushState() {
     dark: nativeTheme.shouldUseDarkColors,
     reminderCount: data.reminders.length,
     extraButtons: Boolean(data.settings.extraButtons),
+    facturacion: data.settings.facturacion ? data.settings.facturacion.sistema : '',
     pendingShipments: sales.pendingShipments().length,
     templateCount: data.templates.length,
     hasPassword: Boolean(data.lock),
@@ -2865,6 +2867,8 @@ function settingsPanel() {
           ...(s.syncFolder ? [action('syncOff', 'Dejar de compartir ajustes en esta PC')] : []),
           action('agencias', '🏢 Buscar agencias Shalom por lugar'),
           action('shalomPro', '📦 Abrir Shalom Pro', 'Se abre en una ventana aparte; la cierras al terminar'),
+          action('facturacion', '🧾 Boleta o factura (Rapifac)', s.facturacion ? (s.facturacion.sistema === 'rapifac' ? `Activada en esta PC · vendedor ${s.facturacion.vendedor}` : 'Desactivada en esta PC') : 'Solo para esta PC: elige tu sistema de facturación'),
+          ...(s.rapifacLogin ? [action('rapifacOlvidar', '🔒 Olvidar usuario de Rapifac', `Guardado en esta PC: RUC ${s.rapifacLogin.ruc}`)] : []),
           ...(s.shalomProLogin ? [action('shalomProOlvidar', '🔒 Olvidar usuario y contraseña de Shalom Pro', `Guardado en esta PC: ${s.shalomProLogin.user}`)] : []),
           toggle('shalomProAuto', '📦 Al imprimir un ticket Shalom, abrir Shalom Pro para registrarlo', s.shalomProAuto !== false, 'MultiChat pone origen Mala, destino y DNI; tú eliges el tamaño, la declaración, la clave y presionas Registrar'),
           action('mapaVentas', '🗺️ Mapa de tus ventas', 'A qué departamentos envías más (de tus tickets)'),
@@ -2932,6 +2936,8 @@ function settingsDo(id, value) {
     autoUpdateIdle: () => flip('autoUpdateIdle'),
     shalomProAuto: () => flip('shalomProAuto'),
     shalomPro: () => abrirVentanaPro(),
+    facturacion: () => send('ui:boleta', {}),
+    rapifacOlvidar: () => { settings.rapifacLogin = null; store.save(); send('ui:settings-refresh'); },
     shalomProOlvidar: () => { settings.shalomProLogin = null; settings.shalomProLoginNo = false; store.save(); send('ui:settings-refresh'); },
     onboarding: () => send('ui:onboarding'),
     rucSunat: () => send('ui:ruc', { status: 'pedir' }),
@@ -3473,6 +3479,16 @@ function registerIpc() {
   ipcMain.handle('envio:tickets', () => (locked ? [] : ticketsParaAviso()));
   ipcMain.handle('shalompro:llenar', (_e, t) => (locked || !t || typeof t !== 'object' ? { ok: false } : llenarShalomPro(t)));
   ipcMain.handle('shalompro:enviar-clave', () => enviarClaveShalomPro());
+  ipcMain.handle('rf:datos', (_e, payAt) => (locked ? null : datosBoleta(payAt)));
+  ipcMain.handle('rf:llenar', (_e, d) => (locked || !d || typeof d !== 'object' ? { ok: false } : llenarRapifac(d)));
+  ipcMain.handle('rf:config', (_e, c) => {
+    if (locked || !c || typeof c !== 'object') return null;
+    const s = store.get().settings;
+    s.facturacion = { sistema: ['rapifac', 'ninguno'].includes(c.sistema) ? c.sistema : 'ninguno', vendedor: String(c.vendedor || 'VENTA ONLINE').trim().slice(0, 40) || 'VENTA ONLINE', vendedorAuto: c.vendedorAuto !== false };
+    store.save();
+    pushState();
+    return s.facturacion;
+  });
   ipcMain.handle('envio:leer-copiada', async () => {
     if (locked) return { ok: false };
     const r = await readShipTicket(await readClipboardImage());
@@ -3917,6 +3933,163 @@ async function avisarEnvio(printId, texto) {
   }
   await copyText(msg);
   return { ok: true, copied: true };
+}
+
+// ---------- Boleta / factura en Rapifac (solo en esta PC) ----------
+// El vendedor dice qué emitir (boleta o factura, documento del cliente, productos, Yape o Plin y N° de operación) y
+// MultiChat lo llena en Rapifac en una ventana emergente. El vendedor revisa y presiona Emitir; en "Vendedor" se elige
+// Venta Online. La configuración y el usuario son de esta PC: no se sincronizan ni van en copias de seguridad.
+let rfWin = null;
+let rfTimer = null;
+let rfOcupado = false;
+let rfPendiente = null; // { datos, at, h, numero, emitirAt, avisadoListo, hecho, payAt }
+let rfTecleado = null;
+let rfNavAt = 0;
+function factConfig() {
+  const f = store.get().settings.facturacion;
+  return f && typeof f === 'object' ? f : null; // null = esta PC todavía no eligió
+}
+function loginRf() {
+  const g = store.get().settings.rapifacLogin;
+  if (!g || !g.ruc || !g.dni || !g.pass) return null;
+  const pass = assistant.decryptKey(g.pass);
+  return pass ? { ruc: g.ruc, dni: g.dni, pass } : null;
+}
+function guardarLoginRf() {
+  const datos = rfTecleado;
+  rfTecleado = null;
+  if (!datos || !safeStorage.isEncryptionAvailable()) return;
+  const g = loginRf();
+  if (g && g.ruc === datos.ruc && g.dni === datos.dni && g.pass === datos.pass) return;
+  store.get().settings.rapifacLogin = { ruc: datos.ruc, dni: datos.dni, pass: assistant.encryptKey(datos.pass) };
+  store.save();
+  notifier.show({ kind: 'vip-info', accountName: 'Rapifac', canReply: false, title: '🔒 Usuario de Rapifac guardado en esta PC', body: 'Cifrado con Windows, solo en esta computadora. Cuando Rapifac cierre la sesión, MultiChat entra solo. Para borrarlo: ⚙ → Facturación.' });
+}
+function abrirVentanaRf() {
+  if (rfWin && !rfWin.isDestroyed()) {
+    if (rfWin.isMinimized()) rfWin.restore();
+    rfWin.show();
+    rfWin.focus();
+    if (!rfTimer) rfTimer = setInterval(pasoRapifac, 1200);
+    return rfWin;
+  }
+  const ses = session.fromPartition('persist:rapifac');
+  setupSession(ses);
+  const b = win && !win.isDestroyed() ? win.getBounds() : { x: 0, y: 0, width: 1366, height: 900 };
+  const ancho = Math.min(1380, Math.max(900, b.width - 60));
+  const alto = Math.min(860, Math.max(600, b.height - 40));
+  rfWin = new BrowserWindow({
+    parent: win || undefined, x: Math.round(b.x + (b.width - ancho) / 2), y: Math.round(b.y + (b.height - alto) / 2),
+    width: ancho, height: alto, minWidth: 900, minHeight: 600, title: 'Rapifac · MultiChat', icon: ICON, autoHideMenuBar: true, show: false,
+    webPreferences: { session: ses, contextIsolation: true, sandbox: true, spellcheck: false },
+  });
+  const wc = rfWin.webContents;
+  wc.setWindowOpenHandler(({ url }) => (hostMatches(url, rapifac.HOSTS)
+    ? { action: 'allow', overrideBrowserWindowOptions: { width: 1000, height: 760, autoHideMenuBar: true, icon: ICON, parent: rfWin } }
+    : (safeOpenExternal(url), { action: 'deny' })));
+  wc.on('will-navigate', (e, url) => { if (!hostMatches(url, rapifac.HOSTS) && !/^(file|blob|data):/.test(url)) { e.preventDefault(); safeOpenExternal(url); } });
+  wc.on('context-menu', (_e, params) => Menu.buildFromTemplate([
+    ...(params.isEditable ? [{ role: 'cut', label: 'Cortar' }, { role: 'copy', label: 'Copiar' }, { role: 'paste', label: 'Pegar' }] : [{ role: 'copy', label: 'Copiar', enabled: Boolean(params.selectionText) }]),
+    { type: 'separator' },
+    { label: 'Volver a cargar', click: () => wc.reload() },
+  ]).popup({ window: rfWin }));
+  wc.on('console-message', (e, _level, message) => {
+    const m = String((e && e.message) || message || '');
+    if (!hostMatches(wc.getURL(), rapifac.HOSTS) && !/^file:/.test(wc.getURL())) return;
+    if (m === '__mc_rf_emitir__') { if (rfPendiente && !rfPendiente.hecho) { rfPendiente.emitirAt = Date.now(); rfPendiente.h.emitir = 1; } }
+    else if (m.startsWith('__mc_rflogin__')) {
+      try {
+        const j = JSON.parse(m.slice(14));
+        if (/^\d{11}$/.test(j.ruc) && /^\d{8,9}$/.test(j.dni) && j.pass) rfTecleado = { ruc: j.ruc, dni: j.dni, pass: String(j.pass).slice(0, 200) };
+      } catch { /* nada */ }
+    }
+  });
+  wc.on('page-title-updated', (e) => { e.preventDefault(); rfWin.setTitle('Rapifac · MultiChat'); });
+  rfWin.once('ready-to-show', () => { if (rfWin && !rfWin.isDestroyed()) rfWin.show(); });
+  // La ✕ la oculta: la próxima vez aparece al instante, con la sesión abierta.
+  rfWin.on('close', (e) => { if (!quitting) { e.preventDefault(); rfWin.hide(); } });
+  rfWin.on('hide', () => { if (!rfPendiente || rfPendiente.hecho) { clearInterval(rfTimer); rfTimer = null; } });
+  rfWin.on('closed', () => { rfWin = null; clearInterval(rfTimer); rfTimer = null; });
+  clearInterval(rfTimer);
+  rfTimer = setInterval(pasoRapifac, 1200);
+  wc.loadURL(rapifac.URL_REGISTRO);
+  return rfWin;
+}
+// Datos para el formulario de MultiChat: el pago, y el DNI/nombre del último ticket del mismo chat.
+function datosBoleta(payAt) {
+  const hoy = paylog.read();
+  const pago = payAt ? hoy.payments.find((p) => p.at === Number(payAt)) : null;
+  let doc = '', nombre = '';
+  const chat = pago && pago.chat ? pago.chat.title : '';
+  if (chat) {
+    const t = hoy.prints.find((x) => x.chat === chat && x.ticket);
+    if (t) { doc = String(t.ticket.dni || '').replace(/\D/g, ''); nombre = String(t.ticket.name || ''); }
+  }
+  return {
+    pago: pago ? { at: pago.at, amount: pago.amount, app: pago.app, name: pago.name, operation: pago.operation || '', chat } : null,
+    doc, nombre, config: factConfig(), login: Boolean(loginRf()),
+  };
+}
+function llenarRapifac(d) {
+  const f = factConfig();
+  if (locked || !f || f.sistema !== 'rapifac') return { ok: false, error: 'La facturación con Rapifac no está activada en esta PC.' };
+  const doc = String(d.doc || '').replace(/\D/g, '');
+  const tipo = d.tipo === 'factura' ? 'factura' : 'boleta';
+  if (tipo === 'factura' && doc.length !== 11) return { ok: false, error: 'Para factura escribe el RUC del cliente (11 dígitos).' };
+  if (doc && doc.length !== 8 && doc.length !== 11) return { ok: false, error: 'El documento debe ser DNI (8) o RUC (11).' };
+  const items = rapifac.leerProductos(d.productos);
+  const datos = {
+    tipo, doc, nombre: String(d.nombre || '').slice(0, 100), items,
+    cuenta: d.cuenta === 'PLIN' ? 'PLIN' : d.cuenta === 'YAPE' ? 'YAPE' : '',
+    op: String(d.op || '').replace(/\D/g, '').slice(0, 14),
+    vendedor: String(f.vendedor || 'VENTA ONLINE').slice(0, 40),
+    monto: Number(d.monto) || 0,
+  };
+  rfPendiente = { datos, at: Date.now(), h: {}, payAt: Number(d.payAt) || 0, hecho: false };
+  const v = abrirVentanaRf();
+  if (rfWin && !rfWin.isDestroyed() && !/Comprobantes\/Registro/i.test(rfWin.webContents.getURL())) rfWin.webContents.loadURL(rapifac.URL_REGISTRO);
+  v.focus();
+  return { ok: true };
+}
+async function pasoRapifac() {
+  const view = rfWin && !rfWin.isDestroyed() ? rfWin : null;
+  if (!view) { clearInterval(rfTimer); rfTimer = null; return; }
+  const p = rfPendiente && !rfPendiente.hecho && Date.now() - rfPendiente.at < 30 * 60_000 ? rfPendiente : null;
+  if (!p && !view.isVisible()) { clearInterval(rfTimer); rfTimer = null; return; } // sin nada que hacer: se apaga
+  if (locked || rfOcupado || view.webContents.isLoading()) return;
+  rfOcupado = true;
+  const login = loginRf();
+  const f = factConfig() || {};
+  const datos = { ...(p ? p.datos : {}), login, autoLogin: Boolean(login), pendiente: Boolean(p) && !p.emitirAt, vendedor: f.vendedorAuto === false ? '' : (p ? p.datos.vendedor : f.vendedor || '') };
+  let r;
+  try { r = await view.webContents.executeJavaScript(rapifac.stepScript(datos, p ? p.h : {}), true); } catch { r = null; } finally { rfOcupado = false; }
+  if (!r) return;
+  if (r.paso === 'login' || r.paso === 'cuentas') { for (const k of r.intentados) if (p) p.h[k] = (p.h[k] || 0) + 1; return; }
+  if (rfTecleado) guardarLoginRf();
+  // Entró al menú o a la lista de ventas: se va directo al registro del comprobante.
+  if (p && r.paso === 'sistema' && Date.now() - rfNavAt > 6000) { rfNavAt = Date.now(); view.webContents.loadURL(rapifac.URL_REGISTRO); return; }
+  if (!p) return;
+  for (const k of r.intentados) p.h[k] = (p.h[k] || 0) + 1;
+  if (r.paso === 'registro' && r.numero && !p.emitirAt) p.numero = r.numero;
+  win.webContents.send('ui:rf-estado', { texto: rapifac.resumen(r), avisos: r.avisos, listo: Boolean(r.listo), total: r.total || 0 });
+  if (r.listo && !p.avisadoListo) {
+    p.avisadoListo = true;
+    const dif = p.datos.monto && r.total && Math.abs(r.total - p.datos.monto) > 0.009;
+    notifier.show({
+      kind: 'vip-info', accountName: 'Rapifac', canReply: false,
+      title: `🧾 ${p.datos.tipo === 'factura' ? 'Factura' : 'Boleta'} lista para revisar${r.total ? ` · S/ ${r.total.toFixed(2)}` : ''}`,
+      body: (dif ? `⚠ El total (S/ ${r.total.toFixed(2)}) no es igual al pago (S/ ${p.datos.monto.toFixed(2)}): revisa precios o cantidades. ` : '')
+        + 'Revisa y presiona Emitir. En "Vendedor" elijo ' + p.datos.vendedor + '.',
+    });
+  }
+  // Emitida: después de Emitir y Vendedor aparece el diálogo de imprimir/PDF o el número del comprobante avanza.
+  if (p.emitirAt && (r.dialogoImprimir || (r.paso === 'registro' && r.numero && p.numero && r.numero !== p.numero))) {
+    p.hecho = true;
+    const doc = p.numero || '';
+    if (p.payAt && doc) paylog.setComprobante && paylog.setComprobante(p.payAt, doc);
+    pushPayments();
+    notifier.show({ kind: 'vip-info', accountName: 'Rapifac', canReply: false, title: `✅ ${p.datos.tipo === 'factura' ? 'Factura' : 'Boleta'} ${doc} emitida`, body: 'Quedó anotada en Pagos de hoy. Elige imprimir o PDF en Rapifac.' });
+  }
 }
 
 // ---------- Shalom Pro: llenar el registro de envío con el ticket ----------

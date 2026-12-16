@@ -40,6 +40,11 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.41.0
+
+- **Boleta o factura en Rapifac**: desde *Pagos de hoy → 🧾 Boleta / Factura* eliges el tipo, el DNI/RUC y los productos; MultiChat llena Rapifac (cliente con Reniec/Sunat, productos del inventario con cantidad, cuenta Yape/Plin y N° de operación). Tú presionas *Emitir*; el vendedor *VENTA ONLINE* se elige solo y el N° de boleta queda en el pago.
+- Solo en la PC donde se configura; usuario de Rapifac cifrado en esa PC.
+
 ## Novedades v1.40.0
 
 - **Más liviano, la PC calienta menos**: los avisos de Enlace Móvil se leen solo cuando cambian; la renovación de agencias Shalom espera a que la PC esté sin uso y enchufada; con MultiChat detrás de otro programa se revisan menos los chats y se pausan las animaciones; con batería, las cuentas sin usar se suspenden a los 5 minutos.

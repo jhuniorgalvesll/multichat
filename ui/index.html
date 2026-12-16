@@ -749,6 +749,42 @@
     </form>
   </section>
 
+  <!-- Boleta o factura en Rapifac (solo en esta PC) -->
+  <section class="backdrop" id="bol-modal" hidden>
+    <form class="card modal bol-card" id="bol-form" autocomplete="off">
+      <h2>🧾 Boleta o factura</h2>
+      <div id="bol-setup" hidden>
+        <p class="note">Esto se configura <b>solo en esta computadora</b> (no pasa a tus otras PCs). ¿Con qué sistema facturas aquí?</p>
+        <div class="bol-opts">
+          <label><input type="radio" name="bol-sis" value="rapifac" checked> Rapifac</label>
+          <label><input type="radio" name="bol-sis" value="ninguno"> Ninguno en esta PC (ocultar)</label>
+        </div>
+        <label>Vendedor que se elige al emitir <input id="bol-vendedor" maxlength="40" value="VENTA ONLINE"></label>
+        <p class="note">¿Usas otro sistema de facturación? Avísanos para agregarlo.</p>
+      </div>
+      <div id="bol-main">
+        <div class="ag-carrier bol-tipo" id="bol-tipo">
+          <button type="button" data-t="boleta" class="on">Boleta</button>
+          <button type="button" data-t="factura">Factura</button>
+        </div>
+        <label><span id="bol-doc-lab">DNI del cliente (vacío = Clientes varios)</span> <input id="bol-doc" maxlength="11" inputmode="numeric" placeholder="DNI (8) o RUC (11)"></label>
+        <input id="bol-nombre" type="hidden">
+        <label>Productos (uno por línea; la cantidad adelante) <textarea id="bol-prod" rows="4" maxlength="1200" placeholder="2 x CD 600&#10;Phyton 27 frasco 200ml"></textarea></label>
+        <div class="row">
+          <label>Pagó con <select id="bol-cuenta"><option value="YAPE">Yape</option><option value="PLIN">Plin</option><option value="">Otro (lo eliges tú)</option></select></label>
+          <label>N° de operación <input id="bol-op" maxlength="14" inputmode="numeric"></label>
+        </div>
+        <p class="note" id="bol-info"></p>
+        <p class="note bol-estado" id="bol-estado"></p>
+      </div>
+      <div class="actions">
+        <button type="button" id="bol-close">Cerrar</button>
+        <button type="button" class="link-btn" id="bol-ajustes" title="Sistema de facturación y vendedor de esta PC">⚙ Esta PC</button>
+        <button type="submit" class="primary" id="bol-go">🧾 Llenar en Rapifac</button>
+      </div>
+    </form>
+  </section>
+
   <!-- Avisar al cliente que su pedido fue enviado (foto de la guía) -->
   <section class="backdrop" id="env-modal" hidden>
     <form class="card modal env-card" id="env-form" autocomplete="off">

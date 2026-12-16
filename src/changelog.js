@@ -3,6 +3,14 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.41.0',
+    items: [
+      '🧾 Boleta o factura en Rapifac: en Pagos de hoy, cada pago tiene "🧾 Boleta / Factura". Eliges boleta o factura, el DNI o RUC y escribes los productos (ej. "2 x CD 600"). MultiChat abre Rapifac en una ventana emergente y llena: tipo, cliente (lo busca o lo registra con Reniec/Sunat), productos de tu inventario con su cantidad, cuenta YAPE o PLIN y el N° de operación.',
+      '✋ Tú revisas y presionas Emitir; en "Vendedor" se elige VENTA ONLINE solo. Si un producto tiene varios parecidos, la lista queda abierta para que elijas. Te aviso si el total no coincide con el pago.',
+      '🔒 Solo en esta PC: la primera vez eliges tu sistema de facturación; en otras computadoras queda apagado hasta configurarlo. El RUC, DNI y contraseña de Rapifac se guardan cifrados y MultiChat entra solo cuando se cierra la sesión.',
+    ],
+  },
+  {
     version: '1.40.0',
     items: [
       '🌿 MultiChat más liviano (la PC calienta menos): los avisos de Yape y Plin de Enlace Móvil solo se leen cuando llega algo nuevo (antes se revisaba la base de avisos cada 5 segundos aunque no hubiera nada).',
