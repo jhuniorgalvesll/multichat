@@ -29,7 +29,7 @@ function leerProductos(texto) {
   });
 }
 
-// Corre dentro de la página. d = { tipo: 'boleta'|'factura', doc, nombre, items: [{q,cant}], cuenta: 'YAPE'|'PLIN'|'TRANSFERENCIA'|..., formato: 'A4'|'Ticket', pdf,
+// Corre dentro de la página. d = { tipo: 'boleta'|'factura', doc, nombre, items: [{q,cant}], cuenta: 'YAPE'|'PLIN'|'TRANSFERENCIA'|..., formato: 'A4'|'Ticket', pdf, coti: {serie, num},
 // op, vendedor, login: {ruc,dni,pass}, autoLogin, pendiente }. h = lo que ya se intentó (para no repetir).
 function stepScript(d, h) {
   return `(async () => {
@@ -189,6 +189,50 @@ function stepScript(d, h) {
         return out;
       }
       if (h.tipo) out.llenados.push(d.tipo);
+    }
+
+    // 1b. Importar una cotización ("Recuperar" → Cotizaciones → Número de documento → Buscar → Seleccionar).
+    if (d.coti && !h.cotiHecha) {
+      const rec = [...document.querySelectorAll('.modal, [role=dialog], .modal-content')].find((m) => visible(m) && /recuperar comprobante/.test(norm(m.innerText)));
+      const obs = campo(/^observacion$/);
+      const yaImportada = obs && norm(obs.value).replace(/\\s/g, '').includes(norm(d.coti.serie + '-' + d.coti.num));
+      if (yaImportada || (!rec && h.cotiSel)) { out.intentados.push('cotiHecha'); out.llenados.push('cotización ' + d.coti.serie + '-' + d.coti.num); }
+      else if (!rec) {
+        const b = boton(/^recuperar$/);
+        if (b && (h.recuperar || 0) < 3) { clic(b); out.intentados.push('recuperar'); }
+        else out.faltan.push('abrir Recuperar');
+        return out;
+      } else {
+        out.paso = 'cotizacion';
+        const td = campo(/^tipo documento$/, rec);
+        if (td && td.tagName === 'SELECT' && !/cotizacion/.test(norm(td.options[td.selectedIndex] ? td.options[td.selectedIndex].textContent : ''))) {
+          if ((h.cotiTipo || 0) < 3) { elegirSelect(td, /cotizacion/); out.intentados.push('cotiTipo'); return out; }
+        }
+        const tb = campo(/^tipo busqueda$/, rec);
+        if (tb && tb.tagName === 'SELECT' && !/numero de documento/.test(norm(tb.options[tb.selectedIndex] ? tb.options[tb.selectedIndex].textContent : ''))) {
+          if ((h.cotiBusq || 0) < 3) { elegirSelect(tb, /numero de documento/); out.intentados.push('cotiBusq'); return out; }
+        }
+        const fila = [...rec.querySelectorAll('tr')].find((tr) => {
+          const tx = norm(tr.innerText).replace(/\\s+/g, ' ');
+          return new RegExp('\\\\b' + norm(d.coti.serie) + '\\\\b').test(tx) && new RegExp('\\\\b' + d.coti.num + '\\\\b').test(tx) && boton(/seleccionar/, tr);
+        });
+        if (fila) {
+          if ((h.cotiSel || 0) < 2) { clic(boton(/seleccionar/, fila)); out.intentados.push('cotiSel'); }
+          return out;
+        }
+        // Serie y correlativo: las dos casillas de texto junto a "Buscar".
+        const cajas = [...rec.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio])')].filter((x) => visible(x) && !x.closest('table'));
+        const buscar = boton(/^buscar$/, rec);
+        if (cajas.length >= 2 && buscar) {
+          const [cs, cn] = cajas.slice(-2);
+          if (norm(cs.value) !== norm(d.coti.serie) || String(cn.value).trim() !== d.coti.num) {
+            if ((h.cotiEscribir || 0) < 3) { escribir(cs, d.coti.serie); escribir(cn, d.coti.num); out.intentados.push('cotiEscribir'); return out; }
+          }
+          if ((h.cotiBuscar || 0) < 3) { clic(buscar); out.intentados.push('cotiBuscar'); return out; }
+        }
+        out.faltan.push('no encontré la cotización ' + d.coti.serie + '-' + d.coti.num);
+        return out;
+      }
     }
 
     // 2. Cliente.

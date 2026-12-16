@@ -40,6 +40,11 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.44.0
+
+- 📑 Boleta o factura desde una cotización: escribe el N° y MultiChat la importa con "Recuperar" en Rapifac.
+- 🔎 Sugiere la última cotización enviada en el chat del cliente.
+
 ## Novedades v1.43.0
 
 - 💳 Cuenta de pago automática (Yape, Plin, Transferencia) y N° de operación tecleado en Rapifac.

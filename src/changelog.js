@@ -3,6 +3,14 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.44.0',
+    items: [
+      '📑 Facturar desde una cotización: en el panel 🧾 escribe el N° de cotización (ej. 2015). MultiChat elige boleta o factura, abre "Recuperar" en Rapifac, busca Cotizaciones → Número de documento → C001-2015 → Seleccionar, y se importan el cliente y todos los productos con sus cantidades.',
+      '🔎 Si en el chat abierto enviaste cotizaciones, el panel te ofrece "Usar C001-2015 (la última del chat)": el cliente paga la última.',
+      '💳 Luego pone la cuenta (Yape, Plin, Transferencia), el N° de operación y A4. Tú presionas Emitir; se elige VENTA ONLINE y el PDF va al chat del cliente.',
+    ],
+  },
+  {
     version: '1.43.0',
     items: [
       '💳 Facturación: la cuenta se elige según cómo pagó el cliente: Yape → YAPE, Plin → PLIN, banco → TRANSFERENCIA (también Tarjeta o Efectivo).',

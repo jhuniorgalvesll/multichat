@@ -1780,3 +1780,6 @@ body.quieto *, body.quieto *::before, body.quieto *::after { animation-play-stat
 .bol-estado { font-weight: 600; }
 .pay-bol { background: color-mix(in srgb, var(--acc1l, #7c3aed) 12%, transparent); }
 #bol-tipo { grid-template-columns: 1fr 1fr; }
+.bol-coti { display: flex; gap: 8px; align-items: center; }
+.bol-coti input { flex: 1; }
+.bol-coti .link-btn { white-space: nowrap; font-size: 12px; }

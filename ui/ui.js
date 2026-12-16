@@ -1165,7 +1165,7 @@ let bolTipo = 'boleta';
 let bolConfig = null; // { cuentas:[{id,nombre,vendedor}], activa }
 const BOL_KEY = 'bol-borrador';
 function bolGuardar() {
-  const b = { tipo: bolTipo, doc: $('bol-doc').value, nombre: $('bol-nombre').value, prod: $('bol-prod').value, cuenta: $('bol-cuenta').value, op: $('bol-op').value, payAt: bolPayAt, monto: bolMonto, info: $('bol-info').textContent, at: Date.now() };
+  const b = { tipo: bolTipo, coti: $('bol-coti').value, doc: $('bol-doc').value, nombre: $('bol-nombre').value, prod: $('bol-prod').value, cuenta: $('bol-cuenta').value, op: $('bol-op').value, payAt: bolPayAt, monto: bolMonto, info: $('bol-info').textContent, at: Date.now() };
   try { localStorage.setItem(BOL_KEY, JSON.stringify(b)); } catch { /* sin almacenamiento */ }
 }
 function bolBorrador() {
@@ -1178,7 +1178,7 @@ function bolLimpiar() {
   try { localStorage.removeItem(BOL_KEY); } catch { /* nada */ }
   bolPayAt = 0; bolMonto = 0;
   ponerTipoBol('boleta');
-  for (const id of ['bol-doc', 'bol-nombre', 'bol-prod', 'bol-op']) $(id).value = '';
+  for (const id of ['bol-doc', 'bol-nombre', 'bol-prod', 'bol-op', 'bol-coti']) $(id).value = '';
   $('bol-cuenta').value = 'YAPE';
   $('bol-info').textContent = 'Rapifac pone el precio de tu inventario y descuenta el stock.';
   $('bol-estado').textContent = '';
@@ -1188,11 +1188,12 @@ const cuentaDePago = (app) => (/yape/i.test(app) ? 'YAPE' : /plin|bbva|interbank
 function ponerTipoBol(t) {
   bolTipo = t === 'factura' ? 'factura' : 'boleta';
   for (const b of document.querySelectorAll('#bol-tipo button')) b.classList.toggle('on', b.dataset.t === bolTipo);
-  $('bol-doc-lab').textContent = bolTipo === 'factura' ? 'RUC del cliente (11 dígitos)' : 'DNI del cliente (vacío = Clientes varios)';
+  $('bol-doc-lab').textContent = bolTipo === 'factura' ? 'RUC del cliente (vacío si viene en la cotización)' : 'DNI del cliente (vacío = el de la cotización o Clientes varios)';
   $('bol-doc').placeholder = bolTipo === 'factura' ? 'RUC (11)' : 'DNI (8) o RUC (11)';
 }
 for (const b of document.querySelectorAll('#bol-tipo button')) b.addEventListener('click', () => { ponerTipoBol(b.dataset.t); bolGuardar(); });
-for (const id of ['bol-doc', 'bol-prod', 'bol-op', 'bol-cuenta']) $(id).addEventListener('input', bolGuardar);
+for (const id of ['bol-doc', 'bol-prod', 'bol-op', 'bol-cuenta', 'bol-coti']) $(id).addEventListener('input', bolGuardar);
+$('bol-coti-chat').addEventListener('click', () => { $('bol-coti').value = $('bol-coti-chat').dataset.coti; bolGuardar(); });
 function pintarCuentasFact() {
   const sel = $('bol-fact');
   const ops = (bolConfig ? bolConfig.cuentas : []).map((c) => new Option(`${c.nombre} · ${c.vendedor} · ${c.formato || 'A4'}`, c.id));
@@ -1237,6 +1238,7 @@ async function openBoleta(payAt = 0) {
   const b = bolBorrador();
   if (b) {
     ponerTipoBol(b.tipo);
+    $('bol-coti').value = b.coti || '';
     $('bol-doc').value = b.doc || ''; $('bol-nombre').value = b.nombre || ''; $('bol-prod').value = b.prod || '';
     $('bol-cuenta').value = b.cuenta || ''; $('bol-op').value = b.op || '';
     bolPayAt = b.payAt || 0; bolMonto = b.monto || 0;
@@ -1252,6 +1254,9 @@ async function openBoleta(payAt = 0) {
     $('bol-info').textContent = `Pago de ${d.pago.name} · S/ ${Number(d.pago.amount).toFixed(2)}${d.pago.chat ? ` · chat ${d.pago.chat}` : ''}. Rapifac pone el precio de tu inventario; te aviso si el total no coincide.`;
     bolGuardar();
   }
+  // La última cotización enviada en el chat abierto (el cliente paga la última).
+  $('bol-coti-chat').hidden = !d.coti || $('bol-coti').value.toUpperCase() === d.coti;
+  if (d.coti) { $('bol-coti-chat').dataset.coti = d.coti; $('bol-coti-chat').textContent = `Usar ${d.coti} (la última del chat)`; }
   if (!$('bol-info').textContent) $('bol-info').textContent = 'Rapifac pone el precio de tu inventario y descuenta el stock.';
   $('bol-panel').hidden = false;
   if (!bolOpen) pedirPanel('otro', PANEL_WIDTH);
@@ -1273,11 +1278,11 @@ $('bol-limpiar').addEventListener('click', () => { bolLimpiar(); $('bol-prod').f
 $('bol-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const doc = $('bol-doc').value.replace(/\D/g, '');
-  if (!$('bol-prod').value.trim()) { $('bol-estado').textContent = '⚠ Escribe al menos un producto (como lo buscas en Rapifac).'; $('bol-prod').focus(); return; }
+  if (!$('bol-prod').value.trim() && !$('bol-coti').value.trim()) { $('bol-estado').textContent = '⚠ Escribe el N° de cotización o al menos un producto (como lo buscas en Rapifac).'; $('bol-coti').focus(); return; }
   const sinOp = /^(YAPE|PLIN|TRANSFERENCIA)$/.test($('bol-cuenta').value) && !$('bol-op').value.trim();
   bolGuardar();
   $('bol-go').disabled = true;
-  const r = await api.rfLlenar({ tipo: bolTipo, doc, nombre: $('bol-nombre').value, productos: $('bol-prod').value, cuenta: $('bol-cuenta').value, op: $('bol-op').value, monto: bolMonto, payAt: bolPayAt, cuentaFact: bolConfig ? bolConfig.activa : '' }).catch(() => null);
+  const r = await api.rfLlenar({ tipo: bolTipo, doc, nombre: $('bol-nombre').value, productos: $('bol-prod').value, cotizacion: $('bol-coti').value, cuenta: $('bol-cuenta').value, op: $('bol-op').value, monto: bolMonto, payAt: bolPayAt, cuentaFact: bolConfig ? bolConfig.activa : '' }).catch(() => null);
   $('bol-go').disabled = false;
   $('bol-estado').textContent = r && r.ok
     ? `⏳ Llenando en Rapifac… revisa la ventana y presiona Emitir.${sinOp ? ' ⚠ Falta el N° de operación: escríbelo aquí o en Rapifac.' : ''}`

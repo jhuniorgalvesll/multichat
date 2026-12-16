@@ -4055,8 +4055,19 @@ function abrirVentanaRf(cuentaId = factConfig().activa) {
   wc.loadURL(rapifac.URL_REGISTRO);
   return rfWin;
 }
+// Última cotización enviada en el chat abierto (el PDF "COTIZACION-C001-2015-....pdf"): el cliente paga la última.
+async function ultimaCotizacionChat() {
+  const view = activeId && views.get(activeId);
+  if (!view || locked) return '';
+  try {
+    const t = await view.webContents.executeJavaScript(`(() => { const m = document.querySelector('#main'); return m ? m.innerText.slice(-30000) : ''; })()`, true);
+    const todas = [...String(t || '').matchAll(/COTIZACI[OÓ]N[-_ ]([A-Z]\d{3})[-_ ](\d{1,8})/gi)];
+    const u = todas[todas.length - 1];
+    return u ? `${u[1].toUpperCase()}-${Number(u[2])}` : '';
+  } catch { return ''; }
+}
 // Datos para el formulario de MultiChat: el pago, y el DNI/nombre del último ticket del mismo chat.
-function datosBoleta(payAt) {
+async function datosBoleta(payAt) {
   const hoy = paylog.read();
   const pago = payAt ? hoy.payments.find((p) => p.at === Number(payAt)) : null;
   let doc = '', nombre = '';
@@ -4067,7 +4078,7 @@ function datosBoleta(payAt) {
   }
   return {
     pago: pago ? { at: pago.at, amount: pago.amount, app: pago.app, name: pago.name, operation: pago.operation || '', chat } : null,
-    doc, nombre, config: factConfig(),
+    doc, nombre, config: factConfig(), coti: await ultimaCotizacionChat(),
   };
 }
 async function llenarRapifac(d) {
@@ -4075,13 +4086,22 @@ async function llenarRapifac(d) {
   if (locked || !f || f.sistema !== 'rapifac') return { ok: false, error: 'Elige una cuenta de facturación.' };
   const doc = String(d.doc || '').replace(/\D/g, '');
   const tipo = d.tipo === 'factura' ? 'factura' : 'boleta';
-  if (tipo === 'factura' && doc.length !== 11) return { ok: false, error: 'Para factura escribe el RUC del cliente (11 dígitos).' };
+
   if (doc && doc.length !== 8 && doc.length !== 11) return { ok: false, error: 'El documento debe ser DNI (8) o RUC (11).' };
   const items = rapifac.leerProductos(d.productos);
+  // Cotización: "2015" o "C001-2015" (serie C001 si no se escribe).
+  const mc = String(d.cotizacion || '').toUpperCase().replace(/\s/g, '').match(/^(?:([A-Z]\d{3})-?)?0*(\d{1,8})$/);
+  const coti = mc ? { serie: mc[1] || 'C001', num: mc[2] } : null;
+  if (d.cotizacion && String(d.cotizacion).trim() && !coti) return { ok: false, error: 'Escribe la cotización así: 2015 o C001-2015.' };
+  if (!coti && !items.length) return { ok: false, error: 'Escribe los productos o el N° de cotización.' };
+  // Con cotización, el cliente viene de ella; sin cotización, la factura necesita el RUC.
+  if (tipo === 'factura' && !coti && doc.length !== 11) return { ok: false, error: 'Para factura escribe el RUC del cliente (11 dígitos).' };
+  if (tipo === 'factura' && doc && doc.length !== 11) return { ok: false, error: 'Para factura el documento debe ser RUC (11 dígitos).' };
   const datos = {
     tipo, doc, nombre: String(d.nombre || '').slice(0, 100), items,
     cuenta: CUENTAS_RF.includes(d.cuenta) ? d.cuenta : '',
     formato: f.formato === 'Ticket' ? 'Ticket' : 'A4',
+    coti,
     op: String(d.op || '').replace(/\D/g, '').slice(0, 14),
     vendedor: String(f.vendedor || 'VENTA ONLINE').slice(0, 40),
     monto: Number(d.monto) || 0,
