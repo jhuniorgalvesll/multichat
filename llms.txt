@@ -9,6 +9,10 @@ Descarga: https://jhuniorgalvesll.github.io/multichat/
 - Avisos de pagos de Yape, Plin y BBVA en voz alta (Windows con Enlace Móvil y celular Android o iPhone); suma los pagos del día y sugiere el chat del cliente que pagó.
 - Tickets de envío para Shalom, Olva, Marvisur, Flores y Cruz del Sur, llenados con los datos que manda el cliente; con código de barras o QR del pedido.
 - Respuestas rápidas con textos y fotos, con el nombre del cliente y el número de pedido.
+- Lee el N° de operación de las capturas de Yape y Plin (Interbank, BBVA, Scotiabank) que manda el cliente.
+- Registro asistido en Shalom Pro: llena origen, destino y datos del cliente; el usuario elige tamaño y clave, y arma el mensaje con N° de orden, código y clave.
+- Agencias Shalom (500+) y agencias Olva (tiendas y agentes) con horario y si están abiertas ahora; la dirección pasa al ticket.
+- Buscador rápido (Ctrl + K), consulta de RUC y DNI, clientes VIP, semáforo de respuesta y ajustes iguales en varias PCs.
 - Nunca envía mensajes sola: el usuario presiona Enter (respeta las reglas de WhatsApp).
 - Se actualiza sola en Windows; en Mac avisa cuando hay versión nueva.
 
