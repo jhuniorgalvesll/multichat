@@ -40,6 +40,10 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.42.2
+
+- 🔑 Shalom Pro: la ventana muestra "Clave anotada" apenas marcas la clave de 4 dígitos.
+
 ## Novedades v1.42.1
 
 - 🔑 Shalom Pro: la clave de 4 dígitos y el código de rastreo se capturan siempre y van en el mensaje para el cliente.

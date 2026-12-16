@@ -23,11 +23,12 @@ const sinTildes = (s) => String(s || '').toLowerCase().normalize('NFD').replace(
 const VIGIA_CLAVE = String.raw`
     if (!window.__mcVigiaClave) {
       window.__mcVigiaClave = true;
-      const nn = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const nn = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
       const attrs = (i) => nn([i.placeholder, i.getAttribute('aria-label'), i.name, i.id, i.getAttribute('formcontrolname')].join(' '));
       let buf = '';
       const enClave = () => /clave de seguridad|clave de 4 digitos|crea tu clave|clave secreta/.test(nn(document.body ? document.body.innerText : ''))
-        || [...document.querySelectorAll('input')].some((i) => /clave|pin/.test(attrs(i)) && !/contrasena|password|usuario/.test(attrs(i)));
+        || [...document.querySelectorAll('input')].some((i) => /clave|pin/.test(attrs(i)) && !/contrasena|password|usuario/.test(attrs(i)))
+        || new Set([...document.querySelectorAll('button, [role="button"]')].map((b) => b.textContent.trim()).filter((x) => /^\d$/.test(x))).size === 10;
       const leerCasillas = () => {
         const ins = [...document.querySelectorAll('input')].filter((i) => !/^(hidden|checkbox|radio|submit|button)$/i.test(i.type || ''));
         const una = ins.map((i) => String(i.value || '').replace(/\s/g, '')).find((v) => /^\d{4}$/.test(v));
@@ -86,7 +87,7 @@ function stepScript(d, h) {
     // marcas y el usuario/contraseña con que entras. No cambia nada de la página.
     if (!window.__mcVigia) {
       window.__mcVigia = true;
-      const n = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+      const n = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/\\s+/g, ' ');
       let ultimaClave = '', ultimoLogin = '';
       const revisar = () => {
         const tx = n(document.body ? document.body.innerText : '');
@@ -235,11 +236,11 @@ ${VIGIA_CLAVE}
       return out;
     }
     // ---- 5. Clave de seguridad: se anota la que escribió el vendedor ----
-    if (/clave de seguridad|clave de 4 digitos/.test(t)) {
+    if (/clave de seguridad|clave de 4 digitos|crea tu clave/.test(t)) {
       out.paso = 'clave';
       const ins = [...document.querySelectorAll('input')].filter((i) => /^\\d{4}$/.test(String(i.value || '')));
       const zona = (i) => { let n = i; for (let k = 0; k < 4 && n.parentElement; k++) n = n.parentElement; return norm(n.textContent); };
-      const i = ins.find((x) => /clave/.test(etiqueta(x) + ' ' + zona(x))) || (ins.length === 1 ? ins[0] : null);
+      const i = ins.find((x) => /clave/.test(etiqueta(x) + ' ' + zona(x))) || ins.find(visible) || ins[0];
       if (i) out.clave = i.value;
       if (!out.clave && window.__mcClaveVal) out.clave = window.__mcClaveVal;
       return out;

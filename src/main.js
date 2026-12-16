@@ -4151,6 +4151,12 @@ function particionPro() {
   }
   return settings.shalomProPartition || 'persist:shalompro';
 }
+// Título de la ventana de Shalom Pro: muestra la clave anotada para que el vendedor vea que se capturó.
+function tituloPro() {
+  if (!proWin || proWin.isDestroyed()) return;
+  const p = proPendiente && !proPendiente.avisado ? proPendiente : null;
+  proWin.setTitle(`Shalom Pro · MultiChat${p && p.clave ? ` · 🔑 Clave ${p.clave} anotada (va en el mensaje al cliente)` : ''}`);
+}
 function abrirVentanaPro() {
   if (proWin && !proWin.isDestroyed()) {
     if (proWin.isMinimized()) proWin.restore();
@@ -4182,7 +4188,7 @@ function abrirVentanaPro() {
     if (m.startsWith('__mc_clave__')) { const c = m.slice(12); if (/^\d{4}$/.test(c) && proPendiente && !proPendiente.avisado) proPendiente.clave = c; }
     else if (m.startsWith('__mc_login__')) { try { const j = JSON.parse(m.slice(12)); if (j.user && j.pass) proTecleado = { user: String(j.user).slice(0, 80), pass: String(j.pass).slice(0, 200) }; } catch { /* nada */ } }
   });
-  wc.on('page-title-updated', (e) => { e.preventDefault(); proWin.setTitle('Shalom Pro · MultiChat'); });
+  wc.on('page-title-updated', (e) => { e.preventDefault(); tituloPro(); });
   proWin.once('ready-to-show', () => { if (proWin && !proWin.isDestroyed()) proWin.show(); });
   // La ✕ la oculta (no la cierra): la próxima vez aparece al instante y con la sesión abierta.
   proWin.on('close', (e) => { if (!quitting) { e.preventDefault(); proWin.hide(); } });
@@ -4302,6 +4308,7 @@ async function pasoShalomPro() {
   if (r.clave) p.clave = r.clave;
   if (r.codigo && p.finalAt) p.codigo = r.codigo;
   // La clave o el código pueden estar en un marco interno o en una ventanita de Shalom ("Ver Detalle").
+  if (p.clave !== p.claveTitulo) { p.claveTitulo = p.clave; tituloPro(); }
   if (r.paso === 'clave' || r.paso === 'otro' || (p.finalAt && !p.codigo)) {
     for (const m of await leerMarcosPro()) {
       if (m.clave && !p.finalAt) p.clave = m.clave;
@@ -4319,6 +4326,7 @@ async function pasoShalomPro() {
   r = { ...r, orden: p.orden, registro: p.registro, codigo: p.codigo || '' };
   // Envío registrado: mensaje para el cliente con la orden y la clave que escribiste.
   p.avisado = true;
+  tituloPro();
   ocultarProLuego();
   Object.assign(p, { orden: r.orden, registro: r.registro, codigo: r.codigo });
   p.texto = shalompro.mensaje({ nombre: p.datos.nombre, orden: r.orden, clave: p.clave, codigo: r.codigo, agencia: p.agencia, direccion: p.direccion });

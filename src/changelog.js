@@ -3,6 +3,13 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.42.2',
+    items: [
+      '🔑 Shalom Pro: apenas marcas la clave de 4 dígitos, el título de la ventana dice "🔑 Clave 2895 anotada", así sabes que ya se capturó y que irá en el mensaje al cliente.',
+      '🛠 Se reconoce mejor la pantalla "¡Crea tu Clave de Seguridad!" (título en dos líneas, teclado de Shalom y casillas ocultas).',
+    ],
+  },
+  {
     version: '1.42.1',
     items: [
       '🔑 Shalom Pro: ahora sí anota la clave de 4 dígitos aunque Shalom la oculte con puntitos o la pida en 4 casillas (lee los números que marcas en su teclado). Va en el mensaje para el cliente.',
