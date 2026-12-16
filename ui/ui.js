@@ -675,6 +675,7 @@ function openSalePanel({ sale = null, accountId = null, prefill = {} } = {}) {
   if (state.locked) return;
   closeCoffee();
   closeTicketPanel();
+  closeBoleta();
   closeSalesList();
   closeShipments();
   closeTemplatesDialog();
@@ -1155,85 +1156,135 @@ async function completarDireccionShalom() {
   $('ticket-address').classList.add('auto');
   updateTicketPreview();
 }
-// ---------- Boleta o factura en Rapifac (solo en esta PC) ----------
+// ---------- Boleta o factura (solo en esta PC): panel al costado del chat ----------
+// Lo escrito queda guardado (borrador) aunque se cierre el panel; se borra al emitir o con "Limpiar".
 let bolOpen = false;
 let bolPayAt = 0;
 let bolMonto = 0;
 let bolTipo = 'boleta';
-let bolConfig = null;
+let bolConfig = null; // { cuentas:[{id,nombre,vendedor}], activa }
+const BOL_KEY = 'bol-borrador';
+function bolGuardar() {
+  const b = { tipo: bolTipo, doc: $('bol-doc').value, nombre: $('bol-nombre').value, prod: $('bol-prod').value, cuenta: $('bol-cuenta').value, op: $('bol-op').value, payAt: bolPayAt, monto: bolMonto, info: $('bol-info').textContent, at: Date.now() };
+  try { localStorage.setItem(BOL_KEY, JSON.stringify(b)); } catch { /* sin almacenamiento */ }
+}
+function bolBorrador() {
+  try {
+    const b = JSON.parse(localStorage.getItem(BOL_KEY) || 'null');
+    return b && Date.now() - b.at < 3 * 86400000 ? b : null; // se olvida a los 3 días
+  } catch { return null; }
+}
+function bolLimpiar() {
+  try { localStorage.removeItem(BOL_KEY); } catch { /* nada */ }
+  bolPayAt = 0; bolMonto = 0;
+  ponerTipoBol('boleta');
+  for (const id of ['bol-doc', 'bol-nombre', 'bol-prod', 'bol-op']) $(id).value = '';
+  $('bol-cuenta').value = 'YAPE';
+  $('bol-info').textContent = 'Rapifac pone el precio de tu inventario y descuenta el stock.';
+  $('bol-estado').textContent = '';
+}
 function ponerTipoBol(t) {
   bolTipo = t === 'factura' ? 'factura' : 'boleta';
   for (const b of document.querySelectorAll('#bol-tipo button')) b.classList.toggle('on', b.dataset.t === bolTipo);
   $('bol-doc-lab').textContent = bolTipo === 'factura' ? 'RUC del cliente (11 dígitos)' : 'DNI del cliente (vacío = Clientes varios)';
   $('bol-doc').placeholder = bolTipo === 'factura' ? 'RUC (11)' : 'DNI (8) o RUC (11)';
 }
-for (const b of document.querySelectorAll('#bol-tipo button')) b.addEventListener('click', () => ponerTipoBol(b.dataset.t));
-function mostrarSetupBol(si) {
-  $('bol-setup').hidden = !si;
-  $('bol-main').hidden = si;
-  $('bol-go').textContent = si ? 'Guardar' : '🧾 Llenar en Rapifac';
-  $('bol-ajustes').hidden = si;
-  if (si && bolConfig) {
-    for (const r of document.querySelectorAll('input[name=bol-sis]')) r.checked = r.value === bolConfig.sistema;
-    $('bol-vendedor').value = bolConfig.vendedor || 'VENTA ONLINE';
-  }
+for (const b of document.querySelectorAll('#bol-tipo button')) b.addEventListener('click', () => { ponerTipoBol(b.dataset.t); bolGuardar(); });
+for (const id of ['bol-doc', 'bol-prod', 'bol-op', 'bol-cuenta']) $(id).addEventListener('input', bolGuardar);
+function pintarCuentasFact() {
+  const sel = $('bol-fact');
+  const ops = (bolConfig ? bolConfig.cuentas : []).map((c) => new Option(`${c.nombre} · ${c.vendedor}`, c.id));
+  ops.push(new Option('✏️ Editar esta cuenta…', '__editar'), new Option('＋ Agregar cuenta de facturación…', '__nueva'));
+  sel.replaceChildren(...ops);
+  if (bolConfig) sel.value = bolConfig.activa;
 }
+function editarCuentaFact(nueva) {
+  const c = nueva ? null : bolConfig.cuentas.find((x) => x.id === bolConfig.activa);
+  $('bol-edit').hidden = false;
+  $('bol-edit').dataset.id = c ? c.id : '';
+  $('bol-edit-nombre').value = c ? c.nombre : '';
+  $('bol-edit-vendedor').value = c ? c.vendedor : 'VENTA ONLINE';
+  $('bol-edit-quitar').hidden = !c || c.id === 'principal';
+  $('bol-edit-nombre').focus();
+}
+$('bol-fact').addEventListener('change', async () => {
+  const v = $('bol-fact').value;
+  if (v === '__editar' || v === '__nueva') { pintarCuentasFact(); editarCuentaFact(v === '__nueva'); return; }
+  bolConfig = await api.rfCuentas({ op: 'activa', id: v });
+  pintarCuentasFact();
+});
+async function guardarCuentaFact(op) {
+  const id = $('bol-edit').dataset.id;
+  bolConfig = await api.rfCuentas(op === 'quitar' ? { op, id } : { op: 'guardar', cuenta: { id, nombre: $('bol-edit-nombre').value, vendedor: $('bol-edit-vendedor').value } });
+  $('bol-edit').hidden = true;
+  pintarCuentasFact();
+}
+$('bol-edit-ok').addEventListener('click', () => guardarCuentaFact('guardar'));
+$('bol-edit-quitar').addEventListener('click', () => guardarCuentaFact('quitar'));
+$('bol-edit-cancelar').addEventListener('click', () => { $('bol-edit').hidden = true; });
 async function openBoleta(payAt = 0) {
   if (state.locked || passwordMode) return;
   if (drawerOpen) closeDrawer();
   const d = await api.rfDatos(payAt).catch(() => null);
   if (!d) return;
+  closeTicketPanel();
+  closeSalePanel();
   bolConfig = d.config;
-  bolPayAt = d.pago ? d.pago.at : 0;
-  bolMonto = d.pago ? d.pago.amount : 0;
-  ponerTipoBol(d.doc && d.doc.length === 11 ? 'factura' : 'boleta');
-  $('bol-doc').value = d.doc || '';
-  $('bol-nombre').value = d.nombre || '';
-  $('bol-prod').value = '';
-  $('bol-cuenta').value = d.pago ? (d.pago.app === 'Yape' ? 'YAPE' : 'PLIN') : 'YAPE';
-  $('bol-op').value = d.pago ? d.pago.operation : '';
-  $('bol-info').textContent = d.pago
-    ? `Pago de ${d.pago.name} · S/ ${Number(d.pago.amount).toFixed(2)}${d.pago.chat ? ` · chat ${d.pago.chat}` : ''}. Rapifac pone el precio de tu inventario; te aviso si el total no coincide.`
-    : 'Rapifac pone el precio de tu inventario y descuenta el stock.';
-  $('bol-estado').textContent = '';
-  mostrarSetupBol(!bolConfig);
-  $('bol-modal').hidden = false;
-  if (!bolOpen) api.setOverlay(true);
+  pintarCuentasFact();
+  const b = bolBorrador();
+  if (b) {
+    ponerTipoBol(b.tipo);
+    $('bol-doc').value = b.doc || ''; $('bol-nombre').value = b.nombre || ''; $('bol-prod').value = b.prod || '';
+    $('bol-cuenta').value = b.cuenta || ''; $('bol-op').value = b.op || '';
+    bolPayAt = b.payAt || 0; bolMonto = b.monto || 0;
+    $('bol-info').textContent = b.info || '';
+  } else if (!bolOpen) bolLimpiar();
+  // Desde un pago: se ponen los datos del pago (y del cliente si se imprimió su ticket); los productos escritos se quedan.
+  if (d.pago && d.pago.at !== bolPayAt) {
+    bolPayAt = d.pago.at;
+    bolMonto = d.pago.amount;
+    if (d.doc || !b) { ponerTipoBol(d.doc && d.doc.length === 11 ? 'factura' : 'boleta'); $('bol-doc').value = d.doc || ''; $('bol-nombre').value = d.nombre || ''; }
+    $('bol-cuenta').value = d.pago.app === 'Yape' ? 'YAPE' : 'PLIN';
+    $('bol-op').value = d.pago.operation || '';
+    $('bol-info').textContent = `Pago de ${d.pago.name} · S/ ${Number(d.pago.amount).toFixed(2)}${d.pago.chat ? ` · chat ${d.pago.chat}` : ''}. Rapifac pone el precio de tu inventario; te aviso si el total no coincide.`;
+    bolGuardar();
+  }
+  if (!$('bol-info').textContent) $('bol-info').textContent = 'Rapifac pone el precio de tu inventario y descuenta el stock.';
+  $('bol-panel').hidden = false;
+  if (!bolOpen) pedirPanel('otro', PANEL_WIDTH);
   bolOpen = true;
-  setTimeout(() => (bolConfig ? $('bol-prod') : $('bol-vendedor')).focus(), 50);
+  setTimeout(() => $('bol-prod').focus(), 50);
 }
 function closeBoleta() {
   if (!bolOpen) return;
+  bolGuardar();
   bolOpen = false;
-  $('bol-modal').hidden = true;
-  api.setOverlay(false);
+  $('bol-edit').hidden = true;
+  $('bol-panel').hidden = true;
+  pedirPanel('otro', 0);
 }
+$('bol-btn').addEventListener('click', () => (bolOpen ? closeBoleta() : openBoleta(0)));
 $('bol-close').addEventListener('click', closeBoleta);
-$('bol-modal').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeBoleta(); });
-$('bol-ajustes').addEventListener('click', () => mostrarSetupBol(true));
+$('bol-panel').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeBoleta(); });
+$('bol-limpiar').addEventListener('click', () => { bolLimpiar(); $('bol-prod').focus(); });
 $('bol-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (!$('bol-setup').hidden) {
-    const sistema = (document.querySelector('input[name=bol-sis]:checked') || {}).value || 'rapifac';
-    bolConfig = await api.rfConfig({ sistema, vendedor: $('bol-vendedor').value });
-    if (!bolConfig || bolConfig.sistema !== 'rapifac') { closeBoleta(); return; }
-    mostrarSetupBol(false);
-    $('bol-prod').focus();
-    return;
-  }
   const doc = $('bol-doc').value.replace(/\D/g, '');
   if (!$('bol-prod').value.trim()) { $('bol-estado').textContent = '⚠ Escribe al menos un producto (como lo buscas en Rapifac).'; $('bol-prod').focus(); return; }
+  bolGuardar();
   $('bol-go').disabled = true;
-  const r = await api.rfLlenar({ tipo: bolTipo, doc, nombre: $('bol-nombre').value, productos: $('bol-prod').value, cuenta: $('bol-cuenta').value, op: $('bol-op').value, monto: bolMonto, payAt: bolPayAt }).catch(() => null);
+  const r = await api.rfLlenar({ tipo: bolTipo, doc, nombre: $('bol-nombre').value, productos: $('bol-prod').value, cuenta: $('bol-cuenta').value, op: $('bol-op').value, monto: bolMonto, payAt: bolPayAt, cuentaFact: bolConfig ? bolConfig.activa : '' }).catch(() => null);
   $('bol-go').disabled = false;
-  if (r && r.ok) closeBoleta();
-  else $('bol-estado').textContent = `⚠ ${(r && r.error) || 'No se pudo abrir Rapifac.'}`;
+  $('bol-estado').textContent = r && r.ok ? '⏳ Llenando en Rapifac… revisa la ventana y presiona Emitir.' : `⚠ ${(r && r.error) || 'No se pudo abrir Rapifac.'}`;
 });
 api.onBoleta(() => openBoleta(0));
 api.onRfEstado((d) => {
   if (!d || !d.texto) return;
-  const el = $('bol-estado');
-  if (el) el.textContent = d.texto;
+  $('bol-estado').textContent = d.texto;
+});
+api.onRfEmitida((d) => {
+  bolLimpiar();
+  $('bol-estado').textContent = `✅ ${d && d.doc ? d.doc : 'Comprobante'} emitido. Listo para el siguiente.`;
 });
 
 // Olva "recojo en agencia": elegir la agencia (tienda o agente) de la lista oficial y poner su dirección.
@@ -1434,6 +1485,7 @@ async function openTicketPanel({ accountId = null, channel = 'WhatsApp', prefill
   closeTemplatesDialog();
   closeReminderDialog();
   closeSalePanel();
+  closeBoleta();
   editingPrint = editPrint;
   await Promise.all([loadTicketProfiles(prefill.profileId || undefined), loadTicketPrinters()]);
   fillSenderFields();
@@ -2810,7 +2862,6 @@ $('add').addEventListener('click', () => api.addMenu());
 $('settings').addEventListener('click', () => (drawerOpen === 'settings' ? closeDrawer() : openDrawer('settings')));
 $('layout').addEventListener('click', () => api.toggleLayout());
 $('lock-btn').addEventListener('click', () => api.lockNow());
-$('quick').addEventListener('click', () => api.quickMenu());
 $('theme').addEventListener('click', () => api.toggleTheme());
 $('reminders').addEventListener('click', () => api.remindersMenu());
 $('print-ticket').addEventListener('click', () => (ticketPanelOpen ? closeTicketPanel() : api.ticketFromSelection()));
@@ -2818,6 +2869,7 @@ tabsEl.addEventListener('wheel', (e) => { tabsEl.scrollLeft += e.deltaY; }, { pa
 
 api.onState((next) => {
   state = next;
+  $('bol-btn').hidden = state.facturacion === 'ninguno' || state.locked;
   if (renamingId && !state.accounts.some((a) => a.id === renamingId)) renamingId = null;
   render();
 });
@@ -3930,7 +3982,7 @@ const palHaz = (id) => () => api.settingsDo(id);
 const PAL_COMANDOS = [
   ['🖨', 'Nuevo ticket de envío', 'imprimir etiqueta shalom olva envio', () => openTicketPanel({})],
   ['🏢', 'Agencias Shalom', 'buscar agencia lugar', () => openAgencias('', '', false, 'Shalom')],
-  ['🧾', 'Boleta o factura en Rapifac', 'boleta factura rapifac comprobante emitir', () => openBoleta(0)],
+  ['🧾', 'Boleta o factura (facturación)', 'boleta factura rapifac comprobante emitir facturacion', () => openBoleta(0)],
   ['🏢', 'Agencias Olva (tiendas y agentes)', 'buscar agencia olva agente tienda lugar', () => openAgencias('', '', false, 'Olva')],
   ['💰', 'Pagos de hoy', 'yape plin cobros dinero caja', () => openDrawer('pay')],
   ['🧾', 'Impresiones de hoy', 'tickets impresos reimprimir', () => openDrawer('prints')],
@@ -3944,6 +3996,7 @@ const PAL_COMANDOS = [
   ['🎨', 'Creador de estados y ofertas', 'flyer imagen oferta estado', palHaz('flyer')],
   ['✨', 'Asistente con IA', 'ia respuesta sugerir', palHaz('assistant')],
   ['⏰', 'Recordatorios', 'recordar alarma', palHaz('remindersList')],
+  ['⚡', 'Insertar respuesta rápida', 'plantillas mensajes rapidas', () => api.quickMenu()],
   ['💬', 'Administrar respuestas rápidas', 'plantillas mensajes', palHaz('templates')],
   ['📋', 'Formularios de envío', 'pedir datos formulario', palHaz('forms')],
   ['🏷️', 'Remitentes de tickets', 'empresa logo remitente', palHaz('ticketProfiles')],

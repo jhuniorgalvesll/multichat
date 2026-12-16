@@ -40,6 +40,13 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.42.0
+
+- 🧾 Botón de facturación en la barra: la boleta o factura se llena en un panel al costado del chat.
+- 💾 Lo escrito se guarda hasta emitir (ya no se borra al cerrar).
+- 🏢 Varias cuentas de facturación por PC, cada una con su usuario y vendedor.
+- ⚡ Respuestas rápidas: clic derecho o Ctrl+K.
+
 ## Novedades v1.41.0
 
 - **Boleta o factura en Rapifac**: desde *Pagos de hoy → 🧾 Boleta / Factura* eliges el tipo, el DNI/RUC y los productos; MultiChat llena Rapifac (cliente con Reniec/Sunat, productos del inventario con cantidad, cuenta Yape/Plin y N° de operación). Tú presionas *Emitir*; el vendedor *VENTA ONLINE* se elige solo y el N° de boleta queda en el pago.

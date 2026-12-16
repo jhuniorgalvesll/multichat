@@ -1772,12 +1772,11 @@ body.compact .info-bar { font-size: 11px; gap: 8px; }
 body.quieto *, body.quieto *::before, body.quieto *::after { animation-play-state: paused !important; }
 
 /* Boleta / factura (Rapifac) */
-.bol-card { width: min(520px, 94vw); }
-.bol-card label { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 13px; }
-.bol-card textarea { resize: vertical; font: inherit; }
-.bol-card .row { display: flex; gap: 10px; }
-.bol-card .row label { flex: 1; }
-.bol-opts { display: flex; flex-direction: column; gap: 6px; }
-.bol-opts label { flex-direction: row; align-items: center; margin-top: 0; }
+.bol-panel form { gap: 9px; }
+.bol-edit { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px dashed var(--bar-border); border-radius: 10px; }
+.bol-edit-acc { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.bol-edit-acc .link-btn { margin-right: auto; }
+.bol-panel .actions { justify-content: space-between; }
 .bol-estado { font-weight: 600; }
 .pay-bol { background: color-mix(in srgb, var(--acc1l, #7c3aed) 12%, transparent); }
+#bol-tipo { grid-template-columns: 1fr 1fr; }

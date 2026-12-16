@@ -3,6 +3,15 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.42.0',
+    items: [
+      '🧾 Botón de facturación en la barra (en lugar de ⚡): abre la boleta o factura en un panel al costado del chat, así sigues viendo la conversación mientras llenas.',
+      '💾 Lo que escribes no se borra al cerrar el panel: queda guardado hasta que emitas el comprobante (o presiones "Limpiar").',
+      '🏢 Cuentas de facturación: elige con qué cuenta facturas o agrega otra (por ejemplo otra empresa), cada una con su propio usuario y vendedor. Sin paso de configuración: la primera cuenta se crea sola.',
+      '⚡ Las respuestas rápidas siguen en clic derecho y en Ctrl+K → "Insertar respuesta rápida".',
+    ],
+  },
+  {
     version: '1.41.0',
     items: [
       '🧾 Boleta o factura en Rapifac: en Pagos de hoy, cada pago tiene "🧾 Boleta / Factura". Eliges boleta o factura, el DNI o RUC y escribes los productos (ej. "2 x CD 600"). MultiChat abre Rapifac en una ventana emergente y llena: tipo, cliente (lo busca o lo registra con Reniec/Sunat), productos de tu inventario con su cantidad, cuenta YAPE o PLIN y el N° de operación.',

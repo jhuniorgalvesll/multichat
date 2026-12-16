@@ -1992,7 +1992,7 @@ async function exportBackup() {
     exportedAt: new Date().toISOString(),
     accounts: data.accounts,
     templates: data.templates,
-    settings: { ...data.settings, shalomProLogin: undefined, rapifacLogin: undefined, facturacion: undefined },
+    settings: { ...data.settings, shalomProLogin: undefined, rapifacLogin: undefined, rapifacLogins: undefined, facturacion: undefined },
   };
   fs.writeFileSync(filePath, JSON.stringify(backup, null, 2));
   dialog.showMessageBox(win, {
@@ -2205,7 +2205,7 @@ function pushState() {
     dark: nativeTheme.shouldUseDarkColors,
     reminderCount: data.reminders.length,
     extraButtons: Boolean(data.settings.extraButtons),
-    facturacion: data.settings.facturacion ? data.settings.facturacion.sistema : '',
+    facturacion: data.settings.facturacion && (data.settings.facturacion.oculto || data.settings.facturacion.sistema === 'ninguno') ? 'ninguno' : '',
     pendingShipments: sales.pendingShipments().length,
     templateCount: data.templates.length,
     hasPassword: Boolean(data.lock),
@@ -2867,8 +2867,9 @@ function settingsPanel() {
           ...(s.syncFolder ? [action('syncOff', 'Dejar de compartir ajustes en esta PC')] : []),
           action('agencias', '🏢 Buscar agencias Shalom por lugar'),
           action('shalomPro', '📦 Abrir Shalom Pro', 'Se abre en una ventana aparte; la cierras al terminar'),
-          action('facturacion', '🧾 Boleta o factura (Rapifac)', s.facturacion ? (s.facturacion.sistema === 'rapifac' ? `Activada en esta PC · vendedor ${s.facturacion.vendedor}` : 'Desactivada en esta PC') : 'Solo para esta PC: elige tu sistema de facturación'),
-          ...(s.rapifacLogin ? [action('rapifacOlvidar', '🔒 Olvidar usuario de Rapifac', `Guardado en esta PC: RUC ${s.rapifacLogin.ruc}`)] : []),
+          action('facturacion', '🧾 Boleta o factura (Rapifac)', 'Cuentas de facturación de esta PC (no pasan a otras computadoras)'),
+          toggle('facturacionVisible', '🧾 Mostrar facturación en esta PC', !(s.facturacion && (s.facturacion.oculto || s.facturacion.sistema === 'ninguno')), 'Botón 🧾 de la barra y "Boleta / Factura" en Pagos de hoy'),
+          ...(s.rapifacLogins && Object.keys(s.rapifacLogins).length ? [action('rapifacOlvidar', '🔒 Olvidar usuarios de Rapifac', 'Guardados cifrados solo en esta PC')] : []),
           ...(s.shalomProLogin ? [action('shalomProOlvidar', '🔒 Olvidar usuario y contraseña de Shalom Pro', `Guardado en esta PC: ${s.shalomProLogin.user}`)] : []),
           toggle('shalomProAuto', '📦 Al imprimir un ticket Shalom, abrir Shalom Pro para registrarlo', s.shalomProAuto !== false, 'MultiChat pone origen Mala, destino y DNI; tú eliges el tamaño, la declaración, la clave y presionas Registrar'),
           action('mapaVentas', '🗺️ Mapa de tus ventas', 'A qué departamentos envías más (de tus tickets)'),
@@ -2937,7 +2938,8 @@ function settingsDo(id, value) {
     shalomProAuto: () => flip('shalomProAuto'),
     shalomPro: () => abrirVentanaPro(),
     facturacion: () => send('ui:boleta', {}),
-    rapifacOlvidar: () => { settings.rapifacLogin = null; store.save(); send('ui:settings-refresh'); },
+    rapifacOlvidar: () => { settings.rapifacLogin = null; settings.rapifacLogins = {}; store.save(); send('ui:settings-refresh'); },
+    facturacionVisible: () => { const f = factConfig(); f.oculto = !f.oculto; store.save(); pushState(); send('ui:settings-refresh'); },
     shalomProOlvidar: () => { settings.shalomProLogin = null; settings.shalomProLoginNo = false; store.save(); send('ui:settings-refresh'); },
     onboarding: () => send('ui:onboarding'),
     rucSunat: () => send('ui:ruc', { status: 'pedir' }),
@@ -3481,13 +3483,24 @@ function registerIpc() {
   ipcMain.handle('shalompro:enviar-clave', () => enviarClaveShalomPro());
   ipcMain.handle('rf:datos', (_e, payAt) => (locked ? null : datosBoleta(payAt)));
   ipcMain.handle('rf:llenar', (_e, d) => (locked || !d || typeof d !== 'object' ? { ok: false } : llenarRapifac(d)));
-  ipcMain.handle('rf:config', (_e, c) => {
+  ipcMain.handle('rf:cuentas', (_e, c) => {
     if (locked || !c || typeof c !== 'object') return null;
-    const s = store.get().settings;
-    s.facturacion = { sistema: ['rapifac', 'ninguno'].includes(c.sistema) ? c.sistema : 'ninguno', vendedor: String(c.vendedor || 'VENTA ONLINE').trim().slice(0, 40) || 'VENTA ONLINE', vendedorAuto: c.vendedorAuto !== false };
+    const f = factConfig();
+    const limpio = (x, n) => String(x || '').trim().slice(0, n);
+    if (c.op === 'guardar' && c.cuenta) {
+      const nombre = limpio(c.cuenta.nombre, 40) || 'Rapifac';
+      const vendedor = limpio(c.cuenta.vendedor, 40) || 'VENTA ONLINE';
+      const ya = f.cuentas.find((x) => x.id === c.cuenta.id);
+      if (ya) Object.assign(ya, { nombre, vendedor });
+      else if (f.cuentas.length < 10) { const id = Date.now().toString(36); f.cuentas.push({ id, nombre, sistema: 'rapifac', vendedor }); f.activa = id; }
+    } else if (c.op === 'activa' && f.cuentas.some((x) => x.id === c.id)) f.activa = c.id;
+    else if (c.op === 'quitar' && f.cuentas.length > 1 && c.id !== 'principal') {
+      f.cuentas = f.cuentas.filter((x) => x.id !== c.id);
+      if (store.get().settings.rapifacLogins) delete store.get().settings.rapifacLogins[c.id];
+      if (f.activa === c.id) f.activa = f.cuentas[0].id;
+    }
     store.save();
-    pushState();
-    return s.facturacion;
+    return f;
   });
   ipcMain.handle('envio:leer-copiada', async () => {
     if (locked) return { ok: false };
@@ -3945,12 +3958,27 @@ let rfOcupado = false;
 let rfPendiente = null; // { datos, at, h, numero, emitirAt, avisadoListo, hecho, payAt }
 let rfTecleado = null;
 let rfNavAt = 0;
+let rfCuentaId = ''; // cuenta de facturación abierta en la ventana
+// Cuentas de facturación de esta PC (por ejemplo una por empresa). La primera se crea sola: "Rapifac".
 function factConfig() {
-  const f = store.get().settings.facturacion;
-  return f && typeof f === 'object' ? f : null; // null = esta PC todavía no eligió
+  const s = store.get().settings;
+  let f = s.facturacion;
+  if (!f || typeof f !== 'object' || !Array.isArray(f.cuentas) || !f.cuentas.length) {
+    const viejo = f && typeof f === 'object' ? f : {};
+    f = { cuentas: [{ id: 'principal', nombre: 'Rapifac', sistema: 'rapifac', vendedor: viejo.vendedor || 'VENTA ONLINE' }], activa: 'principal', oculto: viejo.sistema === 'ninguno' };
+    s.facturacion = f;
+    store.save();
+  }
+  if (s.rapifacLogin) { s.rapifacLogins = { ...(s.rapifacLogins || {}), principal: s.rapifacLogin }; s.rapifacLogin = null; store.save(); }
+  return f;
 }
-function loginRf() {
-  const g = store.get().settings.rapifacLogin;
+function cuentaFact(id) {
+  const f = factConfig();
+  return f.cuentas.find((c) => c.id === (id || f.activa)) || f.cuentas[0];
+}
+const particionRf = (id) => (id === 'principal' ? 'persist:rapifac' : `persist:rapifac-${id}`);
+function loginRf(id = rfCuentaId || factConfig().activa) {
+  const g = (store.get().settings.rapifacLogins || {})[id];
   if (!g || !g.ruc || !g.dni || !g.pass) return null;
   const pass = assistant.decryptKey(g.pass);
   return pass ? { ruc: g.ruc, dni: g.dni, pass } : null;
@@ -3961,11 +3989,14 @@ function guardarLoginRf() {
   if (!datos || !safeStorage.isEncryptionAvailable()) return;
   const g = loginRf();
   if (g && g.ruc === datos.ruc && g.dni === datos.dni && g.pass === datos.pass) return;
-  store.get().settings.rapifacLogin = { ruc: datos.ruc, dni: datos.dni, pass: assistant.encryptKey(datos.pass) };
+  const s = store.get().settings;
+  s.rapifacLogins = { ...(s.rapifacLogins || {}), [rfCuentaId || 'principal']: { ruc: datos.ruc, dni: datos.dni, pass: assistant.encryptKey(datos.pass) } };
   store.save();
   notifier.show({ kind: 'vip-info', accountName: 'Rapifac', canReply: false, title: '🔒 Usuario de Rapifac guardado en esta PC', body: 'Cifrado con Windows, solo en esta computadora. Cuando Rapifac cierre la sesión, MultiChat entra solo. Para borrarlo: ⚙ → Facturación.' });
 }
-function abrirVentanaRf() {
+function abrirVentanaRf(cuentaId = factConfig().activa) {
+  // Otra cuenta de facturación: se cierra la ventana de la anterior (cada cuenta tiene su propia sesión).
+  if (rfWin && !rfWin.isDestroyed() && rfCuentaId !== cuentaId) { rfWin.destroy(); rfWin = null; }
   if (rfWin && !rfWin.isDestroyed()) {
     if (rfWin.isMinimized()) rfWin.restore();
     rfWin.show();
@@ -3973,7 +4004,8 @@ function abrirVentanaRf() {
     if (!rfTimer) rfTimer = setInterval(pasoRapifac, 1200);
     return rfWin;
   }
-  const ses = session.fromPartition('persist:rapifac');
+  rfCuentaId = cuentaId;
+  const ses = session.fromPartition(particionRf(cuentaId));
   setupSession(ses);
   const b = win && !win.isDestroyed() ? win.getBounds() : { x: 0, y: 0, width: 1366, height: 900 };
   const ancho = Math.min(1380, Math.max(900, b.width - 60));
@@ -4004,12 +4036,15 @@ function abrirVentanaRf() {
       } catch { /* nada */ }
     }
   });
-  wc.on('page-title-updated', (e) => { e.preventDefault(); rfWin.setTitle('Rapifac · MultiChat'); });
+  const titulo = `${cuentaFact(cuentaId).nombre} · Facturación · MultiChat`;
+  rfWin.setTitle(titulo);
+  wc.on('page-title-updated', (e) => { e.preventDefault(); if (rfWin) rfWin.setTitle(titulo); });
   rfWin.once('ready-to-show', () => { if (rfWin && !rfWin.isDestroyed()) rfWin.show(); });
   // La ✕ la oculta: la próxima vez aparece al instante, con la sesión abierta.
   rfWin.on('close', (e) => { if (!quitting) { e.preventDefault(); rfWin.hide(); } });
   rfWin.on('hide', () => { if (!rfPendiente || rfPendiente.hecho) { clearInterval(rfTimer); rfTimer = null; } });
-  rfWin.on('closed', () => { rfWin = null; clearInterval(rfTimer); rfTimer = null; });
+  const esta = rfWin;
+  rfWin.on('closed', () => { if (rfWin === esta) { rfWin = null; clearInterval(rfTimer); rfTimer = null; } });
   clearInterval(rfTimer);
   rfTimer = setInterval(pasoRapifac, 1200);
   wc.loadURL(rapifac.URL_REGISTRO);
@@ -4027,12 +4062,12 @@ function datosBoleta(payAt) {
   }
   return {
     pago: pago ? { at: pago.at, amount: pago.amount, app: pago.app, name: pago.name, operation: pago.operation || '', chat } : null,
-    doc, nombre, config: factConfig(), login: Boolean(loginRf()),
+    doc, nombre, config: factConfig(),
   };
 }
 function llenarRapifac(d) {
-  const f = factConfig();
-  if (locked || !f || f.sistema !== 'rapifac') return { ok: false, error: 'La facturación con Rapifac no está activada en esta PC.' };
+  const f = cuentaFact(d.cuentaFact);
+  if (locked || !f || f.sistema !== 'rapifac') return { ok: false, error: 'Elige una cuenta de facturación.' };
   const doc = String(d.doc || '').replace(/\D/g, '');
   const tipo = d.tipo === 'factura' ? 'factura' : 'boleta';
   if (tipo === 'factura' && doc.length !== 11) return { ok: false, error: 'Para factura escribe el RUC del cliente (11 dígitos).' };
@@ -4046,7 +4081,7 @@ function llenarRapifac(d) {
     monto: Number(d.monto) || 0,
   };
   rfPendiente = { datos, at: Date.now(), h: {}, payAt: Number(d.payAt) || 0, hecho: false };
-  const v = abrirVentanaRf();
+  const v = abrirVentanaRf(f.id);
   if (rfWin && !rfWin.isDestroyed() && !/Comprobantes\/Registro/i.test(rfWin.webContents.getURL())) rfWin.webContents.loadURL(rapifac.URL_REGISTRO);
   v.focus();
   return { ok: true };
@@ -4059,7 +4094,7 @@ async function pasoRapifac() {
   if (locked || rfOcupado || view.webContents.isLoading()) return;
   rfOcupado = true;
   const login = loginRf();
-  const f = factConfig() || {};
+  const f = cuentaFact(rfCuentaId);
   const datos = { ...(p ? p.datos : {}), login, autoLogin: Boolean(login), pendiente: Boolean(p) && !p.emitirAt, vendedor: f.vendedorAuto === false ? '' : (p ? p.datos.vendedor : f.vendedor || '') };
   let r;
   try { r = await view.webContents.executeJavaScript(rapifac.stepScript(datos, p ? p.h : {}), true); } catch { r = null; } finally { rfOcupado = false; }
@@ -4088,6 +4123,7 @@ async function pasoRapifac() {
     const doc = p.numero || '';
     if (p.payAt && doc) paylog.setComprobante && paylog.setComprobante(p.payAt, doc);
     pushPayments();
+    win.webContents.send('ui:rf-emitida', { doc });
     notifier.show({ kind: 'vip-info', accountName: 'Rapifac', canReply: false, title: `✅ ${p.datos.tipo === 'factura' ? 'Factura' : 'Boleta'} ${doc} emitida`, body: 'Quedó anotada en Pagos de hoy. Elige imprimir o PDF en Rapifac.' });
   }
 }
