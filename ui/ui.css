@@ -1767,3 +1767,6 @@ body.compact .info-bar { font-size: 11px; gap: 8px; }
 #ticket-olva-ag { color: #b45309; font-weight: 600; text-align: left; }
 .ag-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
 .ag-row .ag-ticket { margin-top: 4px; align-self: flex-start; }
+
+/* Ahorro de energía: sin animaciones mientras MultiChat no está al frente */
+body.quieto *, body.quieto *::before, body.quieto *::after { animation-play-state: paused !important; }

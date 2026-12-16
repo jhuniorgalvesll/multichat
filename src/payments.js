@@ -142,12 +142,24 @@ function createWatcher({ onPayment, onPhoneNotification = () => {}, onStatus = (
     }
   }
 
+  let firma = '';
+  // Huella del archivo (y de su -wal): si no cambió desde la última lectura, no hay avisos nuevos.
+  function huella(file) {
+    let h = '';
+    for (const f of [file, `${file}-wal`]) {
+      try { const st = fs.statSync(f); h += `${st.mtimeMs}:${st.size}|`; } catch { h += '-|'; }
+    }
+    return h;
+  }
   function read() {
     const file = databasePath();
     if (!fs.existsSync(file)) {
       setStatus('sin-enlace');
       return [];
     }
+    const ahora = huella(file);
+    if (lastId !== null && ahora === firma) return []; // sin cambios: no se abre la base (menos disco y procesador)
+    firma = ahora;
     let db;
     try {
       db = open(file);
@@ -235,6 +247,7 @@ function createWatcher({ onPayment, onPhoneNotification = () => {}, onStatus = (
       clearInterval(timer);
       timer = null;
       lastId = null;
+      firma = '';
     },
     get running() { return Boolean(timer); },
     get status() { return status; },

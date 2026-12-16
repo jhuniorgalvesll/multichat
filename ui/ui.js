@@ -76,6 +76,12 @@ function waitChip(since) {
   return chip;
 }
 
+// Ahorro: con MultiChat detrás de otro programa o minimizado, las animaciones de la barra se detienen.
+function marcarQuieto() { document.body.classList.toggle('quieto', document.hidden || !document.hasFocus()); }
+window.addEventListener('blur', marcarQuieto);
+window.addEventListener('focus', marcarQuieto);
+document.addEventListener('visibilitychange', marcarQuieto);
+
 // Actualiza los tiempos cada 20 segundos sin redibujar las pestañas.
 setInterval(() => {
   for (const chip of document.querySelectorAll('.wait')) {
@@ -3167,7 +3173,7 @@ async function receiptBrandInfo() {
   setTimeout(() => { receiptBrand = null; }, 60000);
   return receiptBrand;
 }
-const loadImg = (src) => new Promise((resolve) => { if (!src) return resolve(null); const i = new Image(); i.onload = () => resolve(i); i.onerror = () => resolve(null); i.src = src; });
+const cargarImagen = (src) => new Promise((resolve) => { if (!src) return resolve(null); const i = new Image(); i.onload = () => resolve(i); i.onerror = () => resolve(null); i.src = src; });
 async function makePayReceipt(p) {
   const brand = await receiptBrandInfo();
   const W = 720;
@@ -3213,7 +3219,7 @@ async function makePayReceipt(p) {
     g.beginPath(); g.moveTo(70, y + 22); g.lineTo(W - 70, y + 22); g.stroke();
     y += 66;
   }
-  const logo = await loadImg(brand.logo);
+  const logo = await cargarImagen(brand.logo);
   g.textAlign = 'center';
   if (logo) {
     const h = 70;

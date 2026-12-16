@@ -40,6 +40,11 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.40.0
+
+- **Más liviano, la PC calienta menos**: los avisos de Enlace Móvil se leen solo cuando cambian; la renovación de agencias Shalom espera a que la PC esté sin uso y enchufada; con MultiChat detrás de otro programa se revisan menos los chats y se pausan las animaciones; con batería, las cuentas sin usar se suspenden a los 5 minutos.
+- **Corregido**: el Creador de estados y ofertas volvió a abrir.
+
 ## Novedades v1.39.1
 
 - **Agencias Olva desde el clic derecho**: *📝 Pedir datos de envío → Buscar agencias Olva*, y con un lugar seleccionado en el chat, *Ver agencias Olva en …*. También en el buscador rápido (Ctrl+K) escribiendo "olva".

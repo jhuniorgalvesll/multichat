@@ -224,7 +224,7 @@ async function consultar(consultas, maxMs = 0, detalle = false) {
     // Con dibujo fuera de pantalla (offscreen) la página se comporta como visible, sin mostrarse.
     webPreferences: { partition: 'persist:shalom-agencias', sandbox: true, contextIsolation: true, backgroundThrottling: false, offscreen: true },
   });
-  try { win.webContents.setFrameRate(10); } catch { /* opcional */ }
+  try { win.webContents.setFrameRate(detalle ? 4 : 10); } catch { /* opcional */ }
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   const t0 = Date.now();
   try {
@@ -581,6 +581,11 @@ function lugarDeTexto(texto) {
 // respecto a la lista anterior: { nuevas: [...], cerradas: [...] } o null si no se pudo o no hacía falta.
 const claveAgencia = (a) => norm(`${a.nombre}|${a.direccion}`);
 const claveNombre = (a) => norm(`${a.nombre}|${a.dep}`);
+// ¿Toca renovar la lista completa? (para elegir el momento: PC sin usar).
+function necesitaRenovar() {
+  cargarIndice();
+  return !indice || indice.incluida || Date.now() - indice.at >= INDICE_MS;
+}
 function actualizarIndice({ forzar = false } = {}) {
   cargarIndice();
   if (!forzar && indice && !indice.incluida && Date.now() - indice.at < INDICE_MS) return Promise.resolve(null);
@@ -680,4 +685,5 @@ function departamentoDe(texto) {
   return dep ? { dep, prov: '' } : null;
 }
 
-module.exports = { departamentoDe, pageScript, ubicacionCorta, peso, hora, buscar, completar, mensaje, lugarDeTexto, consultasPara, distritoLima, porDireccion, tardara, actualizarIndice, estado, buscarEnIndice, lugarPeru, cercanas, agenciaPorDestino };
+module.exports = {
+  necesitaRenovar, departamentoDe, pageScript, ubicacionCorta, peso, hora, buscar, completar, mensaje, lugarDeTexto, consultasPara, distritoLima, porDireccion, tardara, actualizarIndice, estado, buscarEnIndice, lugarPeru, cercanas, agenciaPorDestino };

@@ -343,8 +343,10 @@ function hibernate(id) {
 }
 
 function hibernateIdle() {
-  const minutes = store.get().settings.hibernateMinutes;
+  let minutes = store.get().settings.hibernateMinutes;
   if (!minutes) return;
+  // Laptop con batería: las cuentas sin usar se suspenden antes (5 min) para gastar y calentar menos.
+  try { if (powerMonitor.isOnBatteryPower()) minutes = Math.min(minutes, 5); } catch { /* sin dato */ }
   const limit = Date.now() - minutes * 60_000;
   for (const id of [...views.keys()]) {
     const acc = findAccount(id);
@@ -1553,7 +1555,8 @@ async function pollShipChats() {
     if (acc.service !== 'whatsapp') continue;
     const view = views.get(acc.id);
     if (!view) continue;
-    const visible = acc.id === activeId && win && win.isVisible() && !win.isMinimized();
+    // Con MultiChat en primer plano se revisa cada 3 s; si estás en otro programa, cada 9 s (menos procesador).
+    const visible = acc.id === activeId && win && win.isVisible() && !win.isMinimized() && (win.isFocused() || shipTick % 3 === 0);
     if (!visible && (shipTick % 3 !== 0 || !shipwatch.forAccount(acc.id).length)) continue;
     const result = await readShipChat(view);
     if (!result || !result.texts || !result.title) continue;
@@ -2319,8 +2322,21 @@ function checkAutoLock() {
 // ---------- Menús ----------
 
 // ---------- Agencias Shalom: lista completa al día (nuevas y cerradas) ----------
+let agenciasLuego = null;
 let reintentosAgencias = 0;
 async function revisarAgenciasShalom(forzar = false) {
+  // La renovación completa lee unas 500 fichas: se hace cuando nadie usa la PC (3 min) y no está con batería,
+  // para no calentar la máquina mientras atiendes. Si no se puede ahora, se vuelve a intentar en 30 minutos.
+  if (!forzar) {
+    const ocupada = powerMonitor.getSystemIdleTime() < 180;
+    let bateria = false;
+    try { bateria = powerMonitor.isOnBatteryPower(); } catch { /* sin dato */ }
+    if ((ocupada || bateria) && shalomagencias.necesitaRenovar && shalomagencias.necesitaRenovar()) {
+      clearTimeout(agenciasLuego);
+      agenciasLuego = setTimeout(revisarAgenciasShalom, 30 * 60_000);
+      return;
+    }
+  }
   const cambios = await shalomagencias.actualizarIndice({ forzar }).catch(() => null);
   const est = shalomagencias.estado();
   if (win && !win.isDestroyed()) win.webContents.send('ui:agencias-estado', est);

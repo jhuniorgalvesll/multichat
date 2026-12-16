@@ -3,6 +3,15 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.40.0',
+    items: [
+      '🌿 MultiChat más liviano (la PC calienta menos): los avisos de Yape y Plin de Enlace Móvil solo se leen cuando llega algo nuevo (antes se revisaba la base de avisos cada 5 segundos aunque no hubiera nada).',
+      '🌿 La lista completa de agencias Shalom se renueva cuando nadie usa la PC (y no con batería), con menos trabajo de dibujo; ya no mientras atiendes.',
+      '🌿 Si estás en otro programa, MultiChat revisa los chats con menos frecuencia y detiene sus animaciones. En laptop con batería, las cuentas sin usar se suspenden a los 5 minutos.',
+      '🛠 Corregido: el Creador de estados y ofertas volvió a funcionar.',
+    ],
+  },
+  {
     version: '1.39.1',
     items: ['🏢 Agencias Olva más a la mano: clic derecho en el chat → 📝 Pedir datos de envío → "Buscar agencias Olva", y al seleccionar un lugar (ej. "Huancayo") → clic derecho → "Ver agencias Olva en Huancayo". También en el buscador rápido (Ctrl+K): escribe "olva".'],
   },
