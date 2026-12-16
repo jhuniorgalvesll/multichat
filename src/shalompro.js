@@ -17,6 +17,53 @@ const ORIGEN = 'Mala';
 
 const sinTildes = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
+// Vigía de la clave de 4 dígitos (corre en la página y en sus marcos). Anota la clave que escribe el vendedor:
+// de la casilla (una o 4 casillas de un dígito) o, si la casilla no deja ver su valor, de los números que presiona en
+// el teclado de Shalom. No cambia nada de la página. Deja la clave en window.__mcClaveVal y la avisa por consola.
+const VIGIA_CLAVE = String.raw`
+    if (!window.__mcVigiaClave) {
+      window.__mcVigiaClave = true;
+      const nn = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const attrs = (i) => nn([i.placeholder, i.getAttribute('aria-label'), i.name, i.id, i.getAttribute('formcontrolname')].join(' '));
+      let buf = '';
+      const enClave = () => /clave de seguridad|clave de 4 digitos|crea tu clave|clave secreta/.test(nn(document.body ? document.body.innerText : ''))
+        || [...document.querySelectorAll('input')].some((i) => /clave|pin/.test(attrs(i)) && !/contrasena|password|usuario/.test(attrs(i)));
+      const leerCasillas = () => {
+        const ins = [...document.querySelectorAll('input')].filter((i) => !/^(hidden|checkbox|radio|submit|button)$/i.test(i.type || ''));
+        const una = ins.map((i) => String(i.value || '').replace(/\s/g, '')).find((v) => /^\d{4}$/.test(v));
+        if (una) return una;
+        const sueltas = ins.filter((i) => /^\d$/.test(String(i.value || '')) && (i.maxLength === 1 || i.getBoundingClientRect().width < 70));
+        return sueltas.length === 4 ? sueltas.map((i) => i.value).join('') : '';
+      };
+      const avisar = (v) => { if (/^\d{4}$/.test(v) && v !== window.__mcClaveVal) { window.__mcClaveVal = v; console.debug('__mc_clave__' + v); } };
+      const revisar = () => {
+        if (!enClave()) { buf = ''; return; }
+        const v = leerCasillas();
+        if (v) avisar(v); else if (buf.length === 4) avisar(buf);
+      };
+      document.addEventListener('click', (e) => {
+        if (!e.target || !e.target.closest || !enClave()) return;
+        const el = e.target.closest('button, [role="button"], td, li, span, div, a');
+        if (!el) return;
+        const tx = el.textContent.trim();
+        const tag = nn(tx + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (typeof el.className === 'string' ? el.className : ''));
+        if (/^\d$/.test(tx)) { if (buf.length < 4) buf += tx; }
+        else if (/limpiar|clear/.test(tag)) buf = '';
+        else if (/borrar|eliminar|backspace|delete|retroceso|⌫/.test(tag) && tx.length < 20) buf = buf.slice(0, -1);
+      }, true);
+      document.addEventListener('keydown', (e) => {
+        if (!enClave()) return;
+        if (/^\d$/.test(e.key)) { if (buf.length < 4) buf += e.key; } else if (e.key === 'Backspace') buf = buf.slice(0, -1);
+      }, true);
+      for (const ev of ['input', 'change', 'click', 'keyup', 'mouseup']) document.addEventListener(ev, () => { setTimeout(revisar, 60); setTimeout(revisar, 400); }, true);
+      setTimeout(revisar, 0);
+    }
+`;
+// Para marcos internos y ventanitas de Shalom: instala el vigía y devuelve la clave anotada y el texto visible.
+const marcoScript = () => `(() => {${VIGIA_CLAVE}
+    return { clave: window.__mcClaveVal || '', texto: (document.body ? document.body.innerText : '').slice(0, 20000) };
+  })()`;
+
 // Corre dentro de la página. `d` = { dni, nombre, celular, origen: { buscar, palabras }, destino: {...} }.
 // `h` = lo que ya se intentó en esta sesión ({ nav, origen, destino, dni, dniAt, nombres }), para no repetir.
 // Devuelve { paso, llenados: [], faltan: [], intentados: [], clave, orden, registro, codigo }.
@@ -59,11 +106,12 @@ function stepScript(d, h) {
       // Al instante (antes de que la página cambie al presionar Iniciar sesión / Continuar) y un poquito después.
       for (const ev of ['input', 'change', 'click', 'keyup', 'keydown', 'mousedown', 'submit']) document.addEventListener(ev, () => { try { revisar(); } catch { /* nada */ } setTimeout(revisar, 60); }, true);
     }
+${VIGIA_CLAVE}
     const texto = document.body ? document.body.innerText : '';
     const t = norm(texto);
     const out = { paso: 'otro', llenados: [], faltan: [], intentados: [], clave: '', orden: '', registro: '', codigo: '' };
     // Código de rastreo (p. ej. 37JW) en cualquier pantalla (detalle del envío, rótulo).
-    const codVisto = texto.match(/C[oó]digo\\s*:?\\s*([A-Z0-9]{4})\\b/);
+    const codVisto = texto.match(/[Cc](?:[oó]digo|ÓDIGO|ODIGO)(?:\\s+(?:de|DE)\\s+(?:rastreo|seguimiento|env[ií]o|recojo|RASTREO|ENV[IÍ]O))?\\s*:?\\s*([A-Z0-9]{4})\\b/);
     if (codVisto && (/[A-Z]/.test(codVisto[1]) || /orden/.test(t))) out.codigo = codVisto[1].toUpperCase();
 
     function etiqueta(el) {
@@ -193,6 +241,7 @@ function stepScript(d, h) {
       const zona = (i) => { let n = i; for (let k = 0; k < 4 && n.parentElement; k++) n = n.parentElement; return norm(n.textContent); };
       const i = ins.find((x) => /clave/.test(etiqueta(x) + ' ' + zona(x))) || (ins.length === 1 ? ins[0] : null);
       if (i) out.clave = i.value;
+      if (!out.clave && window.__mcClaveVal) out.clave = window.__mcClaveVal;
       return out;
     }
     // ---- 4. ¿Quién recibirá el envío? ----
@@ -307,7 +356,7 @@ function leer(texto) {
   const s = String(texto || '');
   const ord = s.match(/N[°º]?\s*de\s*registro\s*:?\s*[A-Z0-9]{1,8}\s*[-–]\s*(\d{6,12})/i)
     || s.match(/(?:n[°º.]?\s*(?:de\s*)?orden|nro\.?\s*(?:de\s*)?orden)\s*:?\s*(\d{6,12})\b/i);
-  const cod = s.match(/c[oó]digo\s*:?\s*([A-Z0-9]{4})\b/i);
+  const cod = s.match(/[Cc](?:[oó]digo|ÓDIGO|ODIGO)(?:\s+(?:de|DE)\s+(?:rastreo|seguimiento|env[ií]o|recojo|RASTREO|ENV[IÍ]O))?\s*:?\s*([A-Z0-9]{4})\b/);
   const cla = s.match(/clave(?:\s*de\s*seguridad)?\s*:?\s*(\d{4})\b/i);
   return { orden: ord ? ord[1] : '', codigo: cod ? cod[1].toUpperCase() : '', clave: cla ? cla[1] : '' };
 }
@@ -315,4 +364,4 @@ function leer(texto) {
 // Script que solo devuelve el texto visible (para el clic derecho "Avisar al cliente").
 const textScript = () => '(() => (document.body ? document.body.innerText : "").slice(0, 20000))()';
 
-module.exports = { URL, ORIGEN, stepScript, consultaAgencia, mensaje, leer, textScript };
+module.exports = { URL, ORIGEN, stepScript, marcoScript, consultaAgencia, mensaje, leer, textScript };

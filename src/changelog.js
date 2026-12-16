@@ -3,6 +3,13 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.42.1',
+    items: [
+      '🔑 Shalom Pro: ahora sí anota la clave de 4 dígitos aunque Shalom la oculte con puntitos o la pida en 4 casillas (lee los números que marcas en su teclado). Va en el mensaje para el cliente.',
+      '🔎 El código de rastreo (ej. 37JW) se lee también de "Ver Detalle" aunque se abra en una ventanita o diga "Código de rastreo"; espero un poco más para que salga todo en un solo mensaje: orden, código y clave.',
+    ],
+  },
+  {
     version: '1.42.0',
     items: [
       '🧾 Botón de facturación en la barra (en lugar de ⚡): abre la boleta o factura en un panel al costado del chat, así sigues viendo la conversación mientras llenas.',

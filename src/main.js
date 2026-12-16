@@ -4301,12 +4301,21 @@ async function pasoShalomPro() {
   p.faltan = r.faltan;
   if (r.clave) p.clave = r.clave;
   if (r.codigo && p.finalAt) p.codigo = r.codigo;
+  // La clave o el código pueden estar en un marco interno o en una ventanita de Shalom ("Ver Detalle").
+  if (r.paso === 'clave' || r.paso === 'otro' || (p.finalAt && !p.codigo)) {
+    for (const m of await leerMarcosPro()) {
+      if (m.clave && !p.finalAt) p.clave = m.clave;
+      const l = shalompro.leer(m.texto);
+      if (l.codigo && p.finalAt && !p.codigo) p.codigo = l.codigo;
+    }
+    if (proPendiente !== p) return;
+  }
   p.paso = r.paso;
   if (r.llenados.length || r.faltan.length) win.webContents.send('ui:shalompro-estado', { llenados: p.llenados, faltan: p.faltan });
   if (r.paso === 'final' && r.orden && !p.finalAt) { p.finalAt = Date.now(); p.orden = r.orden; p.registro = r.registro; }
   if (!p.finalAt) return;
   // Se espera hasta 8 s el código de "Ver Detalle" para mandar todo en un solo mensaje.
-  if (!p.codigo && Date.now() - p.finalAt < 8000) return;
+  if (!p.codigo && Date.now() - p.finalAt < 15000) return;
   r = { ...r, orden: p.orden, registro: p.registro, codigo: p.codigo || '' };
   // Envío registrado: mensaje para el cliente con la orden y la clave que escribiste.
   p.avisado = true;
@@ -4321,6 +4330,17 @@ async function pasoShalomPro() {
     body: (p.chat ? `Clic para pegar el mensaje en el chat de ${p.chat} (tú presionas Enter).` : 'Mensaje copiado: pégalo en el chat del cliente con Ctrl+V.')
       + (!p.clave ? ' ⚠ No vi la clave de 4 dígitos: agrégala al mensaje.' : '') + (!r.codigo ? ' ⚠ No vi el código: está en el rótulo.' : ''),
   });
+}
+// Marcos internos y ventanitas de Shalom (solo de shalom.pe; nunca los de verificación/captcha).
+async function leerMarcosPro() {
+  if (!proWin || proWin.isDestroyed()) return [];
+  const marcos = proWin.webContents.mainFrame.framesInSubtree.filter((f) => f !== proWin.webContents.mainFrame);
+  for (const w of proWin.getChildWindows()) if (!w.isDestroyed()) marcos.push(...w.webContents.mainFrame.framesInSubtree);
+  const out = [];
+  for (const f of marcos.filter((x) => hostMatches(x.url, ['shalom.pe', 'shalom.com.pe']))) {
+    try { const m = await f.executeJavaScript(shalompro.marcoScript(), true); if (m) out.push(m); } catch { /* marco que se cerró */ }
+  }
+  return out;
 }
 // Envío registrado: la ventana se oculta sola a los 20 s (tiempo para descargar el rótulo) o al pegar el mensaje
 // en el chat. Vuelve a aparecer con "📦 Registrar en Shalom Pro", al imprimir un ticket Shalom o desde ⚙.

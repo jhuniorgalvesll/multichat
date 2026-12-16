@@ -40,6 +40,10 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.42.1
+
+- 🔑 Shalom Pro: la clave de 4 dígitos y el código de rastreo se capturan siempre y van en el mensaje para el cliente.
+
 ## Novedades v1.42.0
 
 - 🧾 Botón de facturación en la barra: la boleta o factura se llena en un panel al costado del chat.
