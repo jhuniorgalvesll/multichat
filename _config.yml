@@ -6,6 +6,7 @@ include:
   - reviews.json
 exclude:
   - README.md
+  - CLAUDE.md
   - SECURITY.md
   - LEEME-encabezado-fertisem.md
   - JESS
