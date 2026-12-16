@@ -1183,6 +1183,8 @@ function bolLimpiar() {
   $('bol-info').textContent = 'Rapifac pone el precio de tu inventario y descuenta el stock.';
   $('bol-estado').textContent = '';
 }
+// Cómo pagó → cuenta de Rapifac: Yape → YAPE; Plin (BBVA, Interbank, Scotiabank) → PLIN; banco → TRANSFERENCIA.
+const cuentaDePago = (app) => (/yape/i.test(app) ? 'YAPE' : /plin|bbva|interbank|scotia/i.test(app) ? 'PLIN' : 'TRANSFERENCIA');
 function ponerTipoBol(t) {
   bolTipo = t === 'factura' ? 'factura' : 'boleta';
   for (const b of document.querySelectorAll('#bol-tipo button')) b.classList.toggle('on', b.dataset.t === bolTipo);
@@ -1193,7 +1195,7 @@ for (const b of document.querySelectorAll('#bol-tipo button')) b.addEventListene
 for (const id of ['bol-doc', 'bol-prod', 'bol-op', 'bol-cuenta']) $(id).addEventListener('input', bolGuardar);
 function pintarCuentasFact() {
   const sel = $('bol-fact');
-  const ops = (bolConfig ? bolConfig.cuentas : []).map((c) => new Option(`${c.nombre} · ${c.vendedor}`, c.id));
+  const ops = (bolConfig ? bolConfig.cuentas : []).map((c) => new Option(`${c.nombre} · ${c.vendedor} · ${c.formato || 'A4'}`, c.id));
   ops.push(new Option('✏️ Editar esta cuenta…', '__editar'), new Option('＋ Agregar cuenta de facturación…', '__nueva'));
   sel.replaceChildren(...ops);
   if (bolConfig) sel.value = bolConfig.activa;
@@ -1204,6 +1206,7 @@ function editarCuentaFact(nueva) {
   $('bol-edit').dataset.id = c ? c.id : '';
   $('bol-edit-nombre').value = c ? c.nombre : '';
   $('bol-edit-vendedor').value = c ? c.vendedor : 'VENTA ONLINE';
+  $('bol-edit-formato').value = c && c.formato === 'Ticket' ? 'Ticket' : 'A4';
   $('bol-edit-quitar').hidden = !c || c.id === 'principal';
   $('bol-edit-nombre').focus();
 }
@@ -1215,7 +1218,7 @@ $('bol-fact').addEventListener('change', async () => {
 });
 async function guardarCuentaFact(op) {
   const id = $('bol-edit').dataset.id;
-  bolConfig = await api.rfCuentas(op === 'quitar' ? { op, id } : { op: 'guardar', cuenta: { id, nombre: $('bol-edit-nombre').value, vendedor: $('bol-edit-vendedor').value } });
+  bolConfig = await api.rfCuentas(op === 'quitar' ? { op, id } : { op: 'guardar', cuenta: { id, nombre: $('bol-edit-nombre').value, vendedor: $('bol-edit-vendedor').value, formato: $('bol-edit-formato').value } });
   $('bol-edit').hidden = true;
   pintarCuentasFact();
 }
@@ -1244,7 +1247,7 @@ async function openBoleta(payAt = 0) {
     bolPayAt = d.pago.at;
     bolMonto = d.pago.amount;
     if (d.doc || !b) { ponerTipoBol(d.doc && d.doc.length === 11 ? 'factura' : 'boleta'); $('bol-doc').value = d.doc || ''; $('bol-nombre').value = d.nombre || ''; }
-    $('bol-cuenta').value = d.pago.app === 'Yape' ? 'YAPE' : 'PLIN';
+    $('bol-cuenta').value = cuentaDePago(d.pago.app);
     $('bol-op').value = d.pago.operation || '';
     $('bol-info').textContent = `Pago de ${d.pago.name} · S/ ${Number(d.pago.amount).toFixed(2)}${d.pago.chat ? ` · chat ${d.pago.chat}` : ''}. Rapifac pone el precio de tu inventario; te aviso si el total no coincide.`;
     bolGuardar();
@@ -1271,11 +1274,14 @@ $('bol-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const doc = $('bol-doc').value.replace(/\D/g, '');
   if (!$('bol-prod').value.trim()) { $('bol-estado').textContent = '⚠ Escribe al menos un producto (como lo buscas en Rapifac).'; $('bol-prod').focus(); return; }
+  const sinOp = /^(YAPE|PLIN|TRANSFERENCIA)$/.test($('bol-cuenta').value) && !$('bol-op').value.trim();
   bolGuardar();
   $('bol-go').disabled = true;
   const r = await api.rfLlenar({ tipo: bolTipo, doc, nombre: $('bol-nombre').value, productos: $('bol-prod').value, cuenta: $('bol-cuenta').value, op: $('bol-op').value, monto: bolMonto, payAt: bolPayAt, cuentaFact: bolConfig ? bolConfig.activa : '' }).catch(() => null);
   $('bol-go').disabled = false;
-  $('bol-estado').textContent = r && r.ok ? '⏳ Llenando en Rapifac… revisa la ventana y presiona Emitir.' : `⚠ ${(r && r.error) || 'No se pudo abrir Rapifac.'}`;
+  $('bol-estado').textContent = r && r.ok
+    ? `⏳ Llenando en Rapifac… revisa la ventana y presiona Emitir.${sinOp ? ' ⚠ Falta el N° de operación: escríbelo aquí o en Rapifac.' : ''}`
+    : `⚠ ${(r && r.error) || 'No se pudo abrir Rapifac.'}`;
 });
 api.onBoleta(() => openBoleta(0));
 api.onRfEstado((d) => {

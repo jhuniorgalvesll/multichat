@@ -3490,9 +3490,10 @@ function registerIpc() {
     if (c.op === 'guardar' && c.cuenta) {
       const nombre = limpio(c.cuenta.nombre, 40) || 'Rapifac';
       const vendedor = limpio(c.cuenta.vendedor, 40) || 'VENTA ONLINE';
+      const formato = c.cuenta.formato === 'Ticket' ? 'Ticket' : 'A4';
       const ya = f.cuentas.find((x) => x.id === c.cuenta.id);
-      if (ya) Object.assign(ya, { nombre, vendedor });
-      else if (f.cuentas.length < 10) { const id = Date.now().toString(36); f.cuentas.push({ id, nombre, sistema: 'rapifac', vendedor }); f.activa = id; }
+      if (ya) Object.assign(ya, { nombre, vendedor, formato });
+      else if (f.cuentas.length < 10) { const id = Date.now().toString(36); f.cuentas.push({ id, nombre, sistema: 'rapifac', vendedor, formato }); f.activa = id; }
     } else if (c.op === 'activa' && f.cuentas.some((x) => x.id === c.id)) f.activa = c.id;
     else if (c.op === 'quitar' && f.cuentas.length > 1 && c.id !== 'principal') {
       f.cuentas = f.cuentas.filter((x) => x.id !== c.id);
@@ -3959,6 +3960,9 @@ let rfPendiente = null; // { datos, at, h, numero, emitirAt, avisadoListo, hecho
 let rfTecleado = null;
 let rfNavAt = 0;
 let rfCuentaId = ''; // cuenta de facturación abierta en la ventana
+let rfUltimo = null; // último comprobante emitido: { numero, chat, at, h, pdfListo } (para pasar su PDF al chat)
+const CUENTAS_RF = ['YAPE', 'PLIN', 'TRANSFERENCIA', 'TARJETA', 'CAJA'];
+const sesionesRf = new WeakSet();
 // Cuentas de facturación de esta PC (por ejemplo una por empresa). La primera se crea sola: "Rapifac".
 function factConfig() {
   const s = store.get().settings;
@@ -4007,6 +4011,7 @@ function abrirVentanaRf(cuentaId = factConfig().activa) {
   rfCuentaId = cuentaId;
   const ses = session.fromPartition(particionRf(cuentaId));
   setupSession(ses);
+  if (!sesionesRf.has(ses)) { sesionesRf.add(ses); ses.on('will-download', pdfRapifac); }
   const b = win && !win.isDestroyed() ? win.getBounds() : { x: 0, y: 0, width: 1366, height: 900 };
   const ancho = Math.min(1380, Math.max(900, b.width - 60));
   const alto = Math.min(860, Math.max(600, b.height - 40));
@@ -4016,7 +4021,7 @@ function abrirVentanaRf(cuentaId = factConfig().activa) {
     webPreferences: { session: ses, contextIsolation: true, sandbox: true, spellcheck: false },
   });
   const wc = rfWin.webContents;
-  wc.setWindowOpenHandler(({ url }) => (hostMatches(url, rapifac.HOSTS)
+  wc.setWindowOpenHandler(({ url }) => (/^(blob|data):|\.pdf(\?|$)/i.test(url) ? (wc.downloadURL(url), { action: 'deny' }) : hostMatches(url, rapifac.HOSTS)
     ? { action: 'allow', overrideBrowserWindowOptions: { width: 1000, height: 760, autoHideMenuBar: true, icon: ICON, parent: rfWin } }
     : (safeOpenExternal(url), { action: 'deny' })));
   wc.on('will-navigate', (e, url) => { if (!hostMatches(url, rapifac.HOSTS) && !/^(file|blob|data):/.test(url)) { e.preventDefault(); safeOpenExternal(url); } });
@@ -4065,7 +4070,7 @@ function datosBoleta(payAt) {
     doc, nombre, config: factConfig(),
   };
 }
-function llenarRapifac(d) {
+async function llenarRapifac(d) {
   const f = cuentaFact(d.cuentaFact);
   if (locked || !f || f.sistema !== 'rapifac') return { ok: false, error: 'Elige una cuenta de facturación.' };
   const doc = String(d.doc || '').replace(/\D/g, '');
@@ -4075,12 +4080,20 @@ function llenarRapifac(d) {
   const items = rapifac.leerProductos(d.productos);
   const datos = {
     tipo, doc, nombre: String(d.nombre || '').slice(0, 100), items,
-    cuenta: d.cuenta === 'PLIN' ? 'PLIN' : d.cuenta === 'YAPE' ? 'YAPE' : '',
+    cuenta: CUENTAS_RF.includes(d.cuenta) ? d.cuenta : '',
+    formato: f.formato === 'Ticket' ? 'Ticket' : 'A4',
     op: String(d.op || '').replace(/\D/g, '').slice(0, 14),
     vendedor: String(f.vendedor || 'VENTA ONLINE').slice(0, 40),
     monto: Number(d.monto) || 0,
   };
-  rfPendiente = { datos, at: Date.now(), h: {}, payAt: Number(d.payAt) || 0, hecho: false };
+  // Chat del cliente (para pasarle el PDF): el del pago, o el chat abierto ahora en MultiChat.
+  const pago = d.payAt ? paylog.read().payments.find((x) => x.at === Number(d.payAt)) : null;
+  let chat = pago && pago.chat && pago.chat.title ? { accountId: pago.chat.accountId, title: pago.chat.title, notifId: pago.chat.notifId } : null;
+  if (!chat && activeId && views.get(activeId)) {
+    const title = await openChatTitle(views.get(activeId).webContents).catch(() => '');
+    if (title) chat = { accountId: activeId, title };
+  }
+  rfPendiente = { datos, at: Date.now(), h: {}, payAt: Number(d.payAt) || 0, hecho: false, chat };
   const v = abrirVentanaRf(f.id);
   if (rfWin && !rfWin.isDestroyed() && !/Comprobantes\/Registro/i.test(rfWin.webContents.getURL())) rfWin.webContents.loadURL(rapifac.URL_REGISTRO);
   v.focus();
@@ -4090,15 +4103,19 @@ async function pasoRapifac() {
   const view = rfWin && !rfWin.isDestroyed() ? rfWin : null;
   if (!view) { clearInterval(rfTimer); rfTimer = null; return; }
   const p = rfPendiente && !rfPendiente.hecho && Date.now() - rfPendiente.at < 30 * 60_000 ? rfPendiente : null;
+  const u = !p && rfUltimo && !rfUltimo.pdfListo && Date.now() - rfUltimo.at < 5 * 60_000 ? rfUltimo : null;
   if (!p && !view.isVisible()) { clearInterval(rfTimer); rfTimer = null; return; } // sin nada que hacer: se apaga
   if (locked || rfOcupado || view.webContents.isLoading()) return;
   rfOcupado = true;
   const login = loginRf();
   const f = cuentaFact(rfCuentaId);
-  const datos = { ...(p ? p.datos : {}), login, autoLogin: Boolean(login), pendiente: Boolean(p) && !p.emitirAt, vendedor: f.vendedorAuto === false ? '' : (p ? p.datos.vendedor : f.vendedor || '') };
+  const datos = { ...(p ? p.datos : {}), login, autoLogin: Boolean(login), pendiente: Boolean(p) && !p.emitirAt, pdf: Boolean(u), vendedor: f.vendedorAuto === false ? '' : (p ? p.datos.vendedor : f.vendedor || '') };
   let r;
-  try { r = await view.webContents.executeJavaScript(rapifac.stepScript(datos, p ? p.h : {}), true); } catch { r = null; } finally { rfOcupado = false; }
+  try { r = await view.webContents.executeJavaScript(rapifac.stepScript(datos, p ? p.h : u ? u.h : {}), true); } catch { r = null; } finally { rfOcupado = false; }
   if (!r) return;
+  if (u && r.intentados.includes('pdf')) u.h.pdf = 1;
+  // N° de operación: se teclea en la casilla que la página dejó lista (como lo haría una persona).
+  if (r.teclear && p) view.webContents.insertText(String(r.teclear));
   if (r.paso === 'login' || r.paso === 'cuentas') { for (const k of r.intentados) if (p) p.h[k] = (p.h[k] || 0) + 1; return; }
   if (rfTecleado) guardarLoginRf();
   // Entró al menú o a la lista de ventas: se va directo al registro del comprobante.
@@ -4122,10 +4139,59 @@ async function pasoRapifac() {
     p.hecho = true;
     const doc = p.numero || '';
     if (p.payAt && doc) paylog.setComprobante && paylog.setComprobante(p.payAt, doc);
+    rfUltimo = { numero: doc, chat: p.chat, at: Date.now(), h: {}, tipo: p.datos.tipo };
     pushPayments();
     win.webContents.send('ui:rf-emitida', { doc });
-    notifier.show({ kind: 'vip-info', accountName: 'Rapifac', canReply: false, title: `✅ ${p.datos.tipo === 'factura' ? 'Factura' : 'Boleta'} ${doc} emitida`, body: 'Quedó anotada en Pagos de hoy. Elige imprimir o PDF en Rapifac.' });
+    notifier.show({ kind: 'vip-info', accountName: 'Rapifac', canReply: false, title: `✅ ${p.datos.tipo === 'factura' ? 'Factura' : 'Boleta'} ${doc} emitida`, body: `Quedó anotada en Pagos de hoy. ${p.chat ? `Al bajar el PDF lo pongo en el chat de ${p.chat.title} (tú presionas Enter).` : 'Elige imprimir o PDF en Rapifac.'}` });
   }
+}
+// PDF que baja Rapifac: se guarda en Documentos/MultiChat/Comprobantes y, si es del comprobante recién emitido,
+// se adjunta en el chat del cliente (WhatsApp muestra la vista previa; el usuario presiona Enter).
+function pdfRapifac(_e, item) {
+  const nombre = String(item.getFilename() || `comprobante-${Date.now()}.pdf`).replace(/[\\/:*?"<>|]+/g, '_');
+  const dir = path.join(app.getPath('documents'), 'MultiChat', 'Comprobantes');
+  try { fs.mkdirSync(dir, { recursive: true }); } catch { /* ya existe */ }
+  const destino = path.join(dir, /\.pdf$/i.test(nombre) ? nombre : `${nombre}.pdf`);
+  item.setSavePath(destino);
+  item.once('done', async (_ev, estado) => {
+    if (estado !== 'completed') return;
+    const u = rfUltimo && !rfUltimo.pdfListo && Date.now() - rfUltimo.at < 15 * 60_000 ? rfUltimo : null;
+    if (u) u.pdfListo = destino;
+    if (rfWin && !rfWin.isDestroyed() && rfWin.isVisible() && u) rfWin.hide();
+    const ok = u && u.chat ? await adjuntarArchivoChat(u.chat, destino).catch(() => false) : false;
+    notifier.show({
+      kind: 'vip-info', accountName: 'Rapifac', canReply: false,
+      title: ok ? `📄 PDF ${u.numero || ''} listo en el chat de ${u.chat.title}` : `📄 PDF guardado: ${path.basename(destino)}`,
+      body: ok ? 'Revisa y presiona Enter para enviarlo.' : 'Está en Documentos › MultiChat › Comprobantes. Arrástralo al chat del cliente.',
+    });
+    if (!ok) shell.showItemInFolder(destino);
+  });
+}
+// Adjunta un archivo en el chat (como arrastrarlo o pegarlo). Nunca lo envía: el usuario presiona Enter.
+async function adjuntarArchivoChat(chat, archivo) {
+  if (locked || !chat || !chat.title) return false;
+  const abierto = await openPayChat({ chatAccountId: chat.accountId, chat: chat.title, chatNotifId: chat.notifId }).catch(() => false);
+  const view = abierto && views.get(chat.accountId);
+  if (!view) return false;
+  const datos = fs.readFileSync(archivo);
+  if (datos.length > 15 * 1024 * 1024) return false;
+  view.webContents.focus();
+  return view.webContents.executeJavaScript(`(async () => {
+    const bytes = Uint8Array.from(atob(${JSON.stringify(datos.toString('base64'))}), (c) => c.charCodeAt(0));
+    const file = new File([bytes], ${JSON.stringify(path.basename(archivo))}, { type: 'application/pdf' });
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    const caja = document.querySelector('footer [contenteditable="true"]') || document.querySelector('[contenteditable="true"][data-tab]') || document.querySelector('[contenteditable="true"]');
+    if (caja) {
+      caja.focus();
+      const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+      caja.dispatchEvent(ev);
+      if (ev.defaultPrevented) return true; // el chat tomó el archivo (muestra la vista previa)
+    }
+    const zona = document.querySelector('#main') || document.body;
+    for (const ty of ['dragenter', 'dragover', 'drop']) zona.dispatchEvent(new DragEvent(ty, { dataTransfer: dt, bubbles: true, cancelable: true }));
+    return true;
+  })()`, true).catch(() => false);
 }
 
 // ---------- Shalom Pro: llenar el registro de envío con el ticket ----------

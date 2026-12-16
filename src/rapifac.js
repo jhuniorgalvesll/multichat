@@ -29,7 +29,7 @@ function leerProductos(texto) {
   });
 }
 
-// Corre dentro de la página. d = { tipo: 'boleta'|'factura', doc, nombre, items: [{q,cant}], cuenta: 'YAPE'|'PLIN',
+// Corre dentro de la página. d = { tipo: 'boleta'|'factura', doc, nombre, items: [{q,cant}], cuenta: 'YAPE'|'PLIN'|'TRANSFERENCIA'|..., formato: 'A4'|'Ticket', pdf,
 // op, vendedor, login: {ruc,dni,pass}, autoLogin, pendiente }. h = lo que ya se intentó (para no repetir).
 function stepScript(d, h) {
   return `(async () => {
@@ -157,9 +157,28 @@ function stepScript(d, h) {
       if (op && h.emitir && (h.vendedor || 0) < 2) { clic(op); out.intentados.push('vendedor'); out.llenados.push('vendedor ' + d.vendedor); }
       return out;
     }
-    if (/imprimir|vista de impresion|descargar pdf|\\bpdf\\b/.test(norm([...document.querySelectorAll('.modal, [role=dialog], .swal2-popup')].filter(visible).map((m) => m.innerText).join(' ')))) out.dialogoImprimir = true;
+    const dlgImp = [...document.querySelectorAll('.modal, [role=dialog], .swal2-popup')].filter(visible).find((m) => /imprimir|vista de impresion|descargar pdf|\\bpdf\\b/.test(norm(m.innerText)));
+    if (dlgImp) {
+      out.dialogoImprimir = true;
+      // Ya emitido: se descarga el PDF (no cambia nada del comprobante) para pasarlo al chat del cliente.
+      if (d.pdf && (h.pdf || 0) < 1) {
+        const b = boton(/^(pdf|descargar pdf|descargar|ver pdf|a4 pdf|pdf a4)$/, dlgImp);
+        if (b) { clic(b); out.intentados.push('pdf'); }
+      }
+    }
     if (!d.pendiente) return out;
 
+    // 0. Formato del comprobante (esquina: A4 / Ticket), para que el PDF salga como lo envías.
+    if (d.formato) {
+      const fmt = [...document.querySelectorAll('select')].find((x) => visible(x) && [...x.options].some((o) => /^a4$/.test(norm(o.textContent))) && [...x.options].some((o) => /ticket/.test(norm(o.textContent))));
+      if (fmt) {
+        const actual = norm(fmt.options[fmt.selectedIndex] ? fmt.options[fmt.selectedIndex].textContent : '');
+        if (actual !== norm(d.formato)) {
+          if ((h.formato || 0) < 3) { elegirSelect(fmt, new RegExp('^' + norm(d.formato) + '$')); out.intentados.push('formato'); return out; }
+          out.faltan.push('formato ' + d.formato);
+        } else out.llenados.push(d.formato);
+      }
+    }
     // 1. Boleta o factura.
     const comp = campo(/^comprobante$/);
     if (comp && comp.tagName === 'SELECT') {
@@ -270,7 +289,8 @@ function stepScript(d, h) {
     if (d.op) {
       const nro = campo(/^nro\\.? ?op/);
       if (nro && String(nro.value || '').replace(/\\D/g, '') !== d.op) {
-        if ((h.op || 0) < 3) { escribir(nro, d.op); out.intentados.push('op'); return out; }
+        // Se teclea de verdad (como una persona): algunas casillas no aceptan el valor puesto por código.
+        if ((h.op || 0) < 3) { nro.focus(); nro.select(); out.teclear = d.op; out.intentados.push('op'); return out; }
         out.faltan.push('N° de operación');
       } else if (nro) out.llenados.push('N° op ' + d.op);
       else if (d.cuenta) { out.intentados.push('esperaOp'); if ((h.esperaOp || 0) < 4) return out; out.faltan.push('N° de operación'); }

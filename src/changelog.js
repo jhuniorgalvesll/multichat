@@ -3,6 +3,15 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.43.0',
+    items: [
+      '💳 Facturación: la cuenta se elige según cómo pagó el cliente: Yape → YAPE, Plin → PLIN, banco → TRANSFERENCIA (también Tarjeta o Efectivo).',
+      '🔢 El N° de operación ahora se teclea de verdad en Rapifac (antes a veces quedaba vacío). Si falta, te aviso.',
+      '📄 Antes de emitir se pone el formato A4 (lo cambias a Ticket en ✏️ Editar cuenta). Después de Emitir y VENTA ONLINE, MultiChat baja el PDF y lo pone en el chat del cliente: tú presionas Enter.',
+      '📁 Los PDF quedan en Documentos › MultiChat › Comprobantes.',
+    ],
+  },
+  {
     version: '1.42.2',
     items: [
       '🔑 Shalom Pro: apenas marcas la clave de 4 dígitos, el título de la ventana dice "🔑 Clave 2895 anotada", así sabes que ya se capturó y que irá en el mensaje al cliente.',

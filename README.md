@@ -40,6 +40,11 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.43.0
+
+- 💳 Cuenta de pago automática (Yape, Plin, Transferencia) y N° de operación tecleado en Rapifac.
+- 📄 Formato A4 antes de emitir y PDF del comprobante adjunto en el chat del cliente (tú presionas Enter).
+
 ## Novedades v1.42.2
 
 - 🔑 Shalom Pro: la ventana muestra "Clave anotada" apenas marcas la clave de 4 dígitos.

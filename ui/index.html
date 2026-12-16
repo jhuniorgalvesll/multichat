@@ -764,6 +764,7 @@
       <div class="bol-edit" id="bol-edit" hidden>
         <label>Nombre de la cuenta <input id="bol-edit-nombre" maxlength="40" placeholder="Rapifac Tienda 2"></label>
         <label>Vendedor al emitir <input id="bol-edit-vendedor" maxlength="40" value="VENTA ONLINE"></label>
+        <label>Formato del PDF <select id="bol-edit-formato"><option value="A4">A4 (para enviar al cliente)</option><option value="Ticket">Ticket</option></select></label>
         <div class="bol-edit-acc">
           <button type="button" class="link-btn" id="bol-edit-quitar">Quitar cuenta</button>
           <button type="button" id="bol-edit-cancelar">Cancelar</button>
@@ -778,7 +779,7 @@
       <input id="bol-nombre" type="hidden">
       <label>Productos (uno por línea; la cantidad adelante) <textarea id="bol-prod" rows="5" maxlength="1200" placeholder="2 x CD 600&#10;Phyton 27 frasco 200ml"></textarea></label>
       <div class="row">
-        <label>Pagó con <select id="bol-cuenta"><option value="YAPE">Yape</option><option value="PLIN">Plin</option><option value="">Otro (lo eliges tú)</option></select></label>
+        <label>Pagó con <select id="bol-cuenta"><option value="YAPE">Yape</option><option value="PLIN">Plin</option><option value="TRANSFERENCIA">Transferencia</option><option value="TARJETA">Tarjeta</option><option value="CAJA">Efectivo (caja)</option><option value="">Lo eliges tú</option></select></label>
         <label>N° de operación <input id="bol-op" maxlength="14" inputmode="numeric"></label>
       </div>
       <p class="note" id="bol-info"></p>
@@ -787,7 +788,7 @@
         <button type="button" class="link-btn" id="bol-limpiar" title="Borrar lo escrito">🗑 Limpiar</button>
         <button type="submit" class="primary" id="bol-go">🧾 Llenar en Rapifac</button>
       </div>
-      <p class="note">Se guarda lo que escribes hasta que emitas. Tú presionas Emitir en Rapifac.</p>
+      <p class="note">Se guarda lo que escribes hasta que emitas. Tú presionas Emitir en Rapifac; luego elige PDF y lo pongo en el chat del cliente.</p>
     </form>
   </aside>
 
