@@ -177,6 +177,64 @@
   footer { text-align: center; color: rgb(255 255 255 / .7); font-size: 14px; margin-top: 24px; }
   :focus-visible { outline: 3px solid #5eead4; outline-offset: 2px; }
 
+
+  /* ===== Animaciones ===== */
+  body::before, body::after { content: ""; position: fixed; z-index: -1; width: 46vmax; height: 46vmax; border-radius: 50%; filter: blur(80px); opacity: .35; pointer-events: none; }
+  body::before { background: #10b981; top: -18vmax; right: -12vmax; animation: orbe1 16s ease-in-out infinite alternate; }
+  body::after { background: #0891b2; bottom: -20vmax; left: -14vmax; animation: orbe2 19s ease-in-out infinite alternate; }
+  @keyframes orbe1 { to { transform: translate(-14vmax, 12vmax) scale(1.15); } }
+  @keyframes orbe2 { to { transform: translate(16vmax, -10vmax) scale(1.2); } }
+  .hero h1 .grad { background-size: 200% auto; animation: brillo 6s linear infinite; }
+  @keyframes brillo { to { background-position: 200% center; } }
+  .entra { opacity: 0; transform: translateY(24px); animation: entra .8s cubic-bezier(.2,.7,.2,1) forwards; }
+  .d1 { animation-delay: .05s; } .d2 { animation-delay: .18s; } .d3 { animation-delay: .32s; } .d4 { animation-delay: .46s; } .d5 { animation-delay: .6s; }
+  @keyframes entra { to { opacity: 1; transform: none; } }
+  .mock { animation: entra .9s .35s cubic-bezier(.2,.7,.2,1) both, flota 6s 1.3s ease-in-out infinite; }
+  @keyframes flota { 0%, 100% { transform: translateY(0) rotate(-.4deg); } 50% { transform: translateY(-12px) rotate(.4deg); } }
+  .btn-hero, .btn, .rt-send, .rate-cta { position: relative; overflow: hidden; transition: transform .18s, box-shadow .18s, filter .18s; }
+  .btn-hero::after, .btn::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / .45) 50%, transparent 70%); transform: translateX(-120%); animation: barre 3.2s ease-in-out infinite; }
+  .btn::after { animation-delay: 1.2s; }
+  @keyframes barre { 55%, 100% { transform: translateX(120%); } }
+  .btn-hero:hover, .btn:hover { transform: translateY(-2px); box-shadow: 0 16px 36px rgb(16 185 129 / .5); }
+  .btn-hero { animation: late 2.6s ease-in-out infinite; }
+  @keyframes late { 0%, 100% { box-shadow: 0 12px 34px rgb(16 185 129 / .4); } 50% { box-shadow: 0 12px 44px rgb(34 211 238 / .65); } }
+  .pills li { transition: transform .2s, background .2s; }
+  .pills li:hover { transform: translateY(-2px); background: rgb(255 255 255 / .18); }
+  /* aviso de pago que cambia solo */
+  .toast { transition: opacity .35s, transform .35s; }
+  .toast.sale { opacity: 0; transform: translateY(-10px) scale(.97); }
+  .toast .ic { animation: late-ic 1.6s ease-in-out infinite; }
+  @keyframes late-ic { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+  .mtab b { animation: late-ic 2s ease-in-out infinite; }
+  .chip.g::first-letter { color: #16a34a; }
+  .chip.g { animation: parpadeo 2s ease-in-out infinite; }
+  @keyframes parpadeo { 50% { background: #bbf7d0; } }
+  .escribe { display: inline-flex; gap: 4px; padding: 10px 12px; align-self: flex-start; }
+  .escribe i { width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; animation: punto 1.2s infinite; }
+  .escribe i:nth-child(2) { animation-delay: .15s; } .escribe i:nth-child(3) { animation-delay: .3s; }
+  @keyframes punto { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-5px); opacity: 1; } }
+  .chat .bub { animation: burbuja .5s cubic-bezier(.2,.8,.3,1.2) both; }
+  @keyframes burbuja { from { opacity: 0; transform: translateY(8px) scale(.96); } }
+  /* aparecer al bajar */
+  .revela { opacity: 0; transform: translateY(28px); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); transition-delay: var(--d, 0s); }
+  .revela.visto { opacity: 1; transform: none; }
+  .features article .ico { display: inline-block; transition: transform .3s; }
+  .features article:hover .ico { transform: scale(1.25) rotate(-8deg); }
+  .steps li { transition: transform .25s, box-shadow .25s; }
+  .steps li:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgb(15 23 42 / .1); }
+  .steps li::before { animation: late-ic 2.4s ease-in-out infinite; }
+  .os { transition: transform .25s, box-shadow .25s, border-color .25s; }
+  .os:hover { transform: translateY(-6px); box-shadow: 0 18px 40px rgb(15 23 42 / .12); }
+  .os .logo svg { transition: transform .35s; }
+  .os:hover .logo svg { transform: scale(1.1) rotate(-4deg); }
+  .os.suggested .tag { animation: late-ic 2.2s ease-in-out infinite; }
+  .trust div { transition: transform .25s; }
+  .trust div:hover { transform: translateY(-3px); }
+  .faq details { transition: border-color .2s, box-shadow .2s; }
+  .faq details[open] { border-color: #99e6cc; box-shadow: 0 8px 22px rgb(15 23 42 / .06); }
+  .faq details[open] p { animation: entra .4s both; }
+  .features article[hidden] { display: none; }
+  .features article.filtra { animation: entra .45s both; }
   /* Pantallas grandes: todo crece para no dejar espacios vacíos */
   @media (min-width: 1600px) {
     body { font-size: 17px; }
@@ -207,7 +265,7 @@
   @media (max-width: 640px), (pointer: coarse) and (hover: none) {
     .is-phone .mobile-note { display: block; }
   }
-  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } .entra, .revela { opacity: 1 !important; transform: none !important; } body::before, body::after { display: none; } }
 </style>
 </head>
 <body>
@@ -224,14 +282,14 @@
 
   <header class="hero">
     <div>
-      <h1>Vende por WhatsApp <span class="grad">sin perder ningún pago ni envío</span></h1>
-      <p class="lead">Todas tus cuentas de WhatsApp, Telegram e Instagram en una sola app. Te avisa en voz alta los Yape y Plin, llena tus tickets de envío y te ayuda a registrar en Shalom y buscar agencias Olva. Para Windows y Mac.</p>
-      <div class="cta">
+      <h1 class="entra d1">Vende por WhatsApp <span class="grad">sin perder ningún pago ni envío</span></h1>
+      <p class="lead entra d2">Todas tus cuentas de WhatsApp, Telegram e Instagram en una sola app. Te avisa en voz alta los Yape y Plin, llena tus tickets de envío y te ayuda a registrar en Shalom y buscar agencias Olva. Para Windows y Mac.</p>
+      <div class="cta entra d3">
         <a class="btn-hero" id="dl-hero" href="#descargar">⬇ <span id="dl-hero-txt">Descargar gratis</span></a>
         <a class="btn-ghost" href="#funciones">Ver todo lo que hace</a>
       </div>
-      <div class="cta-note" id="hero-note">Windows 10 y 11 · Mac con chip Apple o Intel · se actualiza sola</div>
-      <ul class="pills">
+      <div class="cta-note entra d4" id="hero-note">Windows 10 y 11 · Mac con chip Apple o Intel · se actualiza sola</div>
+      <ul class="pills entra d5">
         <li>🇵🇪 Hecho en Perú</li>
         <li>🔒 Tú presionas Enter: nunca envía solo</li>
         <li>⚡ Liviana y rápida</li>
@@ -247,10 +305,11 @@
         <span class="mtab on">🟢 Ventas <b>3</b></span><span class="mtab">🟢 Mi Tienda <b>1</b></span><span class="mtab">✈️ Telegram</span><span class="mtab">📷 Instagram</span>
       </div>
       <div class="mock-body">
-        <div class="toast"><span class="ic">💜</span><div><b>Rosa Quispe te yapeó S/ 85.00</b><small>N° de operación 10252451 · abrir su chat →</small></div></div>
+        <div class="toast" id="m-toast"><span class="ic" id="m-ic">💜</span><div><b id="m-tit">Rosa Quispe te yapeó S/ 85.00</b><small id="m-sub">N° de operación 10252451 · abrir su chat →</small></div></div>
         <div class="chat">
           <div class="bub">Ya te yapeé 🙌 envíalo a Huancayo por Shalom</div>
           <div class="bub me">¡Recibido! Tu pedido sale hoy 📦 N° de orden 108269159 · clave 2895</div>
+          <div class="bub escribe" aria-hidden="true"><i></i><i></i><i></i></div>
         </div>
         <div class="mini"><b>🏢 Agencia Olva · Huaraz</b><span>L-V 09:00-19:00</span><br><span class="chip g">● Abierto ahora</span> <span class="chip v">🏬 Tienda</span></div>
         <div class="mini"><b>🖨 Ticket Shalom listo</b><span>DNI, nombre, celular y agencia llenados solos</span><br><span class="chip v">Registrar en Shalom Pro</span></div>
@@ -526,6 +585,55 @@
     });
     if (REVIEWS_API) document.getElementById('rt-hint').textContent = 'Tu calificación se verá en la página para quienes quieran descargar MultiChat.';
     setTimeout(show, 6000);
+  })();
+
+
+  // ===== Animaciones =====
+  (() => {
+    const quieto = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Iconos de las funciones con su propio movimiento al pasar el mouse.
+    for (const b of document.querySelectorAll('.features article > b')) {
+      const t = b.firstChild;
+      if (t && t.nodeType === 3) {
+        const m = t.textContent.match(/^(\S+)\s/);
+        if (m) { const sp = document.createElement('span'); sp.className = 'ico'; sp.textContent = m[1]; t.textContent = t.textContent.slice(m[0].length); b.prepend(sp, ' '); }
+      }
+    }
+    // Aparecer al bajar.
+    const grupos = ['.features article', '.steps li', '.os', '.help section', '.trust div', '.review', '.faq details', '.sec-title', '.sec-sub', '.reviews h2', '.faq h2'];
+    const els = [];
+    for (const sel of grupos) document.querySelectorAll(sel).forEach((el, i) => { el.classList.add('revela'); el.style.setProperty('--d', `${Math.min(i % 6, 5) * 70}ms`); els.push(el); });
+    if (quieto || !('IntersectionObserver' in window)) { els.forEach((el) => el.classList.add('visto')); }
+    else {
+      const io = new IntersectionObserver((ents) => ents.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('visto'); io.unobserve(e.target); } }), { threshold: .12, rootMargin: '0px 0px -40px 0px' });
+      els.forEach((el) => io.observe(el));
+    }
+    // Filtro de funciones con animación.
+    document.getElementById('f-tabs').addEventListener('click', () => setTimeout(() => {
+      for (const a of document.querySelectorAll('#f-list article')) { a.classList.remove('filtra'); void a.offsetWidth; if (!a.hidden) a.classList.add('filtra', 'visto'); }
+    }));
+    // Aviso de pago que va cambiando en la vista de la app.
+    if (quieto) return;
+    const avisos = [
+      ['💜', 'Rosa Quispe te yapeó S/ 85.00', 'N° de operación 10252451 · abrir su chat →'],
+      ['💙', 'Carlos Rojas te plineó S/ 120.00', 'Interbank · N° de operación 75203157'],
+      ['📦', 'Envío registrado en Shalom Pro', 'Orden 108269159 · código 37JW · clave 2895'],
+      ['🏬', 'Agencia Olva abierta cerca', 'Tienda Huaraz · L-V 09:00-19:00'],
+    ];
+    let i = 0;
+    const toast = document.getElementById('m-toast');
+    setInterval(() => {
+      if (document.hidden) return;
+      toast.classList.add('sale');
+      setTimeout(() => {
+        i = (i + 1) % avisos.length;
+        const [ic, t, sub] = avisos[i];
+        document.getElementById('m-ic').textContent = ic;
+        document.getElementById('m-tit').textContent = t;
+        document.getElementById('m-sub').textContent = sub;
+        toast.classList.remove('sale');
+      }, 380);
+    }, 3200);
   })();
 
   // Resalta la opción de esta computadora.
