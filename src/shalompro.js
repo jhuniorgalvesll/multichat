@@ -232,6 +232,10 @@ ${VIGIA_CLAVE}
       if (!out.codigo && d.verDetalle && !h.detalle) {
         const ver = [...document.querySelectorAll('button, a, [role="button"]')].find((b) => visible(b) && /^ver detalle$/.test(norm(b.textContent)));
         if (ver) { out.intentados.push('detalle'); clic(ver); }
+      } else if (d.rotulo && !h.rotulo) {
+        // "Descargar rótulo" (solo baja el PDF del rótulo): MultiChat lo pasa al chat junto con el mensaje.
+        const rot = [...document.querySelectorAll('button, a, [role="button"]')].find((b) => visible(b) && /^descargar rotulo$/.test(norm(b.textContent)));
+        if (rot) { out.intentados.push('rotulo'); clic(rot); }
       }
       return out;
     }

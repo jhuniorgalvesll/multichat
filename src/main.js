@@ -4252,6 +4252,7 @@ function abrirVentanaPro() {
   }
   const ses = session.fromPartition(particionPro());
   setupSession(ses);
+  if (!sesionesPro.has(ses)) { sesionesPro.add(ses); ses.on('will-download', rotuloShalomPro); }
   // Ventana emergente encima de MultiChat (centrada sobre ella), del tamaño justo para el registro.
   const b = win && !win.isDestroyed() ? win.getBounds() : { x: 0, y: 0, width: 1280, height: 900 };
   const ancho = Math.min(1120, Math.max(760, b.width - 80));
@@ -4262,7 +4263,7 @@ function abrirVentanaPro() {
     webPreferences: { session: ses, contextIsolation: true, sandbox: true, spellcheck: false },
   });
   const wc = proWin.webContents;
-  wc.setWindowOpenHandler(({ url }) => (hostMatches(url, ['shalom.pe', 'shalom.com.pe'])
+  wc.setWindowOpenHandler(({ url }) => (/^(blob|data):|\.pdf(\?|$)/i.test(url) ? (wc.downloadURL(url), { action: 'deny' }) : hostMatches(url, ['shalom.pe', 'shalom.com.pe'])
     ? { action: 'allow', overrideBrowserWindowOptions: { width: 900, height: 720, autoHideMenuBar: true, icon: ICON, parent: proWin } }
     : (safeOpenExternal(url), { action: 'deny' })));
   wc.on('will-navigate', (e, url) => { if (!hostMatches(url, ['shalom.pe', 'shalom.com.pe', 'google.com', 'gstatic.com']) && !/^file:/.test(url)) { e.preventDefault(); safeOpenExternal(url); } });
@@ -4363,7 +4364,7 @@ async function pasoShalomPro() {
   if (locked || proOcupado || view.webContents.isLoading() || (!view.isVisible() && !p)) return;
   proOcupado = true;
   const login = loginPro();
-  const datos = { ...(p ? p.datos : {}), login, autoLogin: Boolean(login), verDetalle: Boolean(p) };
+  const datos = { ...(p ? p.datos : {}), login, autoLogin: Boolean(login), verDetalle: Boolean(p), rotulo: Boolean(p && p.finalAt && (p.codigo || Date.now() - p.finalAt > 6000)) };
   let r;
   try { r = await view.webContents.executeJavaScript(shalompro.stepScript(datos, p ? p.h : { login: proLoginVisto ? 1 : 0 }), true); } catch { r = null; } finally { proOcupado = false; }
   if (!r || (p && proPendiente !== p)) return;
@@ -4409,6 +4410,8 @@ async function pasoShalomPro() {
   if (!p.finalAt) return;
   // Se espera hasta 8 s el código de "Ver Detalle" para mandar todo en un solo mensaje.
   if (!p.codigo && Date.now() - p.finalAt < 15000) return;
+  // Y el rótulo (PDF) que baja "Descargar rótulo", para mandarlo junto con el mensaje.
+  if (!p.rotulo && Date.now() - p.finalAt < (p.h.rotulo ? 25000 : 9000)) return;
   r = { ...r, orden: p.orden, registro: p.registro, codigo: p.codigo || '' };
   // Envío registrado: mensaje para el cliente con la orden y la clave que escribiste.
   p.avisado = true;
@@ -4421,8 +4424,27 @@ async function pasoShalomPro() {
   notifier.show({
     kind: 'shalompro', accountName: 'Shalom Pro', canReply: false,
     title: `🔑 Registrado: ${p.datos.nombre.split(' ')[0] || 'cliente'} · orden ${r.orden}${r.codigo ? ` · código ${r.codigo}` : ''}${p.clave ? ` · clave ${p.clave}` : ''}`,
-    body: (p.chat ? `Clic para pegar el mensaje en el chat de ${p.chat} (tú presionas Enter).` : 'Mensaje copiado: pégalo en el chat del cliente con Ctrl+V.')
+    body: (p.chat ? `Clic para pegar ${p.rotulo ? 'el rótulo con ' : ''}el mensaje en el chat de ${p.chat} (tú presionas Enter).` : 'Mensaje copiado: pégalo en el chat del cliente con Ctrl+V.')
       + (!p.clave ? ' ⚠ No vi la clave de 4 dígitos: agrégala al mensaje.' : '') + (!r.codigo ? ' ⚠ No vi el código: está en el rótulo.' : ''),
+  });
+}
+// Rótulo que baja Shalom Pro ("Descargar rótulo"): se guarda en Documentos/MultiChat/Rotulos y va al chat del
+// cliente junto con el mensaje de la orden, el código y la clave.
+const sesionesPro = new WeakSet();
+function rotuloShalomPro(_e, item) {
+  const p = proPendiente && proPendiente.finalAt && Date.now() - proPendiente.finalAt < 30 * 60_000 ? proPendiente : null;
+  const dir = path.join(app.getPath('documents'), 'MultiChat', 'Rotulos');
+  try { fs.mkdirSync(dir, { recursive: true }); } catch { /* ya existe */ }
+  const base = p && p.orden ? `rotulo-${p.orden}` : String(item.getFilename() || `rotulo-${Date.now()}`).replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, '_');
+  const destino = path.join(dir, `${base}.pdf`);
+  item.setSavePath(destino);
+  item.once('done', async (_ev, estado) => {
+    if (estado !== 'completed' || !p || p.rotulo) return;
+    p.rotulo = destino;
+    // El mensaje ya se pegó solo: el rótulo se adjunta aparte en el mismo chat.
+    if (p.pegado && p.chat && p.accountId && await adjuntarArchivoChat({ accountId: p.accountId, title: p.chat }, destino).catch(() => false)) {
+      notifier.show({ kind: 'vip-info', accountName: 'Shalom Pro', canReply: false, title: `📄 Rótulo de la orden ${p.orden || ''} listo en el chat de ${p.chat}`, body: 'Revisa y presiona Enter para enviarlo.' });
+    }
   });
 }
 // Marcos internos y ventanitas de Shalom (solo de shalom.pe; nunca los de verificación/captcha).
@@ -4448,13 +4470,24 @@ async function enviarClaveShalomPro() {
   const p = proPendiente;
   if (proWin && !proWin.isDestroyed()) proWin.hide();
   if (!p || !p.texto || locked) return { ok: false };
+  // Con rótulo: se adjunta el PDF y el mensaje va como su descripción (un solo envío; el usuario presiona Enter).
+  if (p.rotulo && p.chat && p.accountId && findAccount(p.accountId) && fs.existsSync(p.rotulo)
+    && await adjuntarArchivoChat({ accountId: p.accountId, title: p.chat }, p.rotulo).catch(() => false)) {
+    p.pegado = true;
+    await sleep(1200);
+    const view = views.get(p.accountId);
+    if (view) await pasteText(view.webContents, p.texto);
+    return { ok: true };
+  }
   if (p.chat && p.accountId && findAccount(p.accountId) && await openPayChat({ accountId: p.accountId, chat: p.chat }).catch(() => false)) {
     const view = views.get(p.accountId);
     view.webContents.focus();
     await pasteText(view.webContents, p.texto);
+    p.pegado = true;
     return { ok: true };
   }
   await copyText(p.texto);
+  if (p.rotulo) shell.showItemInFolder(p.rotulo); // sin chat conocido: el rótulo queda a la mano para arrastrarlo
   return { ok: true, copied: true };
 }
 // Clic derecho en Shalom Pro: leer orden, código y clave de lo que se ve (o de lo seleccionado) y avisar al cliente.

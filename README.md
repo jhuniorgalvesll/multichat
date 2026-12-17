@@ -40,6 +40,10 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.45.0
+
+- 📄 Shalom Pro: el rótulo se descarga solo y va al chat del cliente junto con la orden, el código y la clave.
+
 ## Novedades v1.44.0
 
 - 📑 Boleta o factura desde una cotización: escribe el N° y MultiChat la importa con "Recuperar" en Rapifac.

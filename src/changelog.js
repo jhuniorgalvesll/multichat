@@ -3,6 +3,14 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.45.0',
+    items: [
+      '📄 Shalom Pro: al terminar el registro, MultiChat presiona "Descargar rótulo" y guarda el PDF (Documentos › MultiChat › Rotulos).',
+      '📲 Al pegar en el chat del cliente va el rótulo con el mensaje como descripción (N° de orden, código, clave y agencia): un solo envío, tú presionas Enter.',
+      '🔁 Si el mensaje ya se pegó y luego bajas el rótulo, se adjunta aparte en el mismo chat.',
+    ],
+  },
+  {
     version: '1.44.0',
     items: [
       '📑 Facturar desde una cotización: en el panel 🧾 escribe el N° de cotización (ej. 2015). MultiChat elige boleta o factura, abre "Recuperar" en Rapifac, busca Cotizaciones → Número de documento → C001-2015 → Seleccionar, y se importan el cliente y todos los productos con sus cantidades.',
