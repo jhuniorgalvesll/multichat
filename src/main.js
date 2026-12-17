@@ -4252,7 +4252,20 @@ function abrirVentanaPro() {
   }
   const ses = session.fromPartition(particionPro());
   setupSession(ses);
-  if (!sesionesPro.has(ses)) { sesionesPro.add(ses); ses.on('will-download', rotuloShalomPro); }
+  if (!sesionesPro.has(ses)) {
+    sesionesPro.add(ses);
+    ses.on('will-download', rotuloShalomPro);
+    // Shalom abre el rótulo en una ventanita con el visor de PDF: se convierte en descarga para pasarlo al chat.
+    ses.webRequest.onHeadersReceived({ urls: ['*://*.shalom.pe/*', '*://shalom.pe/*', '*://*.shalom.com.pe/*'] }, (det, cb) => {
+      const h = det.responseHeaders || {};
+      const tipo = Object.keys(h).find((k) => k.toLowerCase() === 'content-type');
+      if (det.resourceType === 'mainFrame' && tipo && /application\/pdf/i.test(String(h[tipo]))) {
+        for (const k of Object.keys(h)) if (k.toLowerCase() === 'content-disposition') delete h[k];
+        h['Content-Disposition'] = ['attachment; filename="rotulo.pdf"'];
+      }
+      cb({ responseHeaders: h });
+    });
+  }
   // Ventana emergente encima de MultiChat (centrada sobre ella), del tamaño justo para el registro.
   const b = win && !win.isDestroyed() ? win.getBounds() : { x: 0, y: 0, width: 1280, height: 900 };
   const ancho = Math.min(1120, Math.max(760, b.width - 80));
@@ -4431,7 +4444,10 @@ async function pasoShalomPro() {
 // Rótulo que baja Shalom Pro ("Descargar rótulo"): se guarda en Documentos/MultiChat/Rotulos y va al chat del
 // cliente junto con el mensaje de la orden, el código y la clave.
 const sesionesPro = new WeakSet();
-function rotuloShalomPro(_e, item) {
+function rotuloShalomPro(_e, item, origen) {
+  // Si el PDF venía en una ventanita aparte, esa ventanita (ya vacía) se cierra.
+  const vent = origen && proWin && !proWin.isDestroyed() && origen !== proWin.webContents ? BrowserWindow.fromWebContents(origen) : null;
+  if (vent && vent !== proWin && vent !== win) setTimeout(() => { if (!vent.isDestroyed()) vent.close(); }, 300);
   const p = proPendiente && proPendiente.finalAt && Date.now() - proPendiente.finalAt < 30 * 60_000 ? proPendiente : null;
   const dir = path.join(app.getPath('documents'), 'MultiChat', 'Rotulos');
   try { fs.mkdirSync(dir, { recursive: true }); } catch { /* ya existe */ }
@@ -4439,8 +4455,18 @@ function rotuloShalomPro(_e, item) {
   const destino = path.join(dir, `${base}.pdf`);
   item.setSavePath(destino);
   item.once('done', async (_ev, estado) => {
-    if (estado !== 'completed' || !p || p.rotulo) return;
+    if (estado !== 'completed') return;
+    if (!p || p.rotulo) {
+      notifier.show({ kind: 'vip-info', accountName: 'Shalom Pro', canReply: false, title: '📄 Rótulo guardado', body: `Está en Documentos › MultiChat › Rotulos (${path.basename(destino)}).` });
+      return;
+    }
     p.rotulo = destino;
+    // El mensaje ya estaba listo pero sin pegar: se pegan juntos (rótulo + mensaje) en el chat del cliente.
+    if (p.avisado && !p.pegado && p.texto) {
+      const r = await enviarClaveShalomPro().catch(() => null);
+      if (r && r.ok && !r.copied) notifier.show({ kind: 'vip-info', accountName: 'Shalom Pro', canReply: false, title: `📄 Rótulo y datos de la orden ${p.orden || ''} listos en el chat de ${p.chat}`, body: 'Revisa y presiona Enter para enviarlo.' });
+      return;
+    }
     // El mensaje ya se pegó solo: el rótulo se adjunta aparte en el mismo chat.
     if (p.pegado && p.chat && p.accountId && await adjuntarArchivoChat({ accountId: p.accountId, title: p.chat }, destino).catch(() => false)) {
       notifier.show({ kind: 'vip-info', accountName: 'Shalom Pro', canReply: false, title: `📄 Rótulo de la orden ${p.orden || ''} listo en el chat de ${p.chat}`, body: 'Revisa y presiona Enter para enviarlo.' });

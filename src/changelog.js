@@ -3,6 +3,13 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.45.1',
+    items: [
+      '📄 Shalom Pro: el rótulo que Shalom abre en una ventanita de PDF ahora se captura (ya no tienes que bajarlo desde Google). Se guarda y va al chat del cliente con la orden, el código y la clave.',
+      '📲 Si ya tenías el mensaje listo, al bajar el rótulo se pegan juntos en el chat del cliente; tú presionas Enter.',
+    ],
+  },
+  {
     version: '1.45.0',
     items: [
       '📄 Shalom Pro: al terminar el registro, MultiChat presiona "Descargar rótulo" y guarda el PDF (Documentos › MultiChat › Rotulos).',
