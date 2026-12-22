@@ -40,6 +40,11 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.45.2
+
+- 🔑 Shalom Pro: la clave de 4 dígitos es la de cada registro (no se repite la anterior).
+- 📲 Al bajar el rótulo se abre solo el chat del cliente con el rótulo y los datos.
+
 ## Novedades v1.45.1
 
 - 📄 Shalom Pro: se captura el rótulo aunque Shalom lo abra en una ventanita de PDF, y va al chat del cliente.

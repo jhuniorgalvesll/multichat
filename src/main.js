@@ -4285,7 +4285,7 @@ function abrirVentanaPro() {
   wc.on('console-message', (e, _level, message) => {
     const m = String((e && e.message) || message || '');
     if (!hostMatches(wc.getURL(), ['shalom.pe']) && !/^file:/.test(wc.getURL())) return;
-    if (m.startsWith('__mc_clave__')) { const c = m.slice(12); if (/^\d{4}$/.test(c) && proPendiente && !proPendiente.avisado) proPendiente.clave = c; }
+    if (m.startsWith('__mc_clave__')) { const c = m.slice(12); if (/^\d{4}$/.test(c) && proPendiente && !proPendiente.avisado && !proPendiente.finalAt) proPendiente.clave = c; }
     else if (m.startsWith('__mc_login__')) { try { const j = JSON.parse(m.slice(12)); if (j.user && j.pass) proTecleado = { user: String(j.user).slice(0, 80), pass: String(j.pass).slice(0, 200) }; } catch { /* nada */ } }
   });
   wc.on('page-title-updated', (e) => { e.preventDefault(); tituloPro(); });
@@ -4405,7 +4405,9 @@ async function pasoShalomPro() {
   if (r.intentados.includes('dni')) p.h.dniAt = Date.now();
   p.llenados.push(...r.llenados);
   p.faltan = r.faltan;
-  if (r.clave) p.clave = r.clave;
+  // Cada cliente tiene su propia clave: en los pasos de antes de la clave no hay ninguna anotada.
+  if (['inicio', 'producto', 'ruta', 'personas'].includes(r.paso) && !p.finalAt) p.clave = '';
+  if (r.clave && !p.finalAt) p.clave = r.clave;
   if (r.codigo && p.finalAt) p.codigo = r.codigo;
   // La clave o el código pueden estar en un marco interno o en una ventanita de Shalom ("Ver Detalle").
   if (p.clave !== p.claveTitulo) { p.claveTitulo = p.clave; tituloPro(); }
@@ -4434,6 +4436,14 @@ async function pasoShalomPro() {
   p.texto = shalompro.mensaje({ nombre: p.datos.nombre, orden: r.orden, clave: p.clave, codigo: r.codigo, agencia: p.agencia, direccion: p.direccion });
   await copyText(p.texto);
   win.webContents.send('ui:shalompro-orden', { orden: r.orden, clave: p.clave });
+  // Con el rótulo ya bajado: se abre solo el chat del cliente con el rótulo y los datos (el usuario presiona Enter).
+  if (p.rotulo && p.chat) {
+    const env = await enviarClaveShalomPro().catch(() => null);
+    if (env && env.ok && !env.copied) {
+      notifier.show({ kind: 'vip-info', accountName: 'Shalom Pro', canReply: false, title: `📲 Rótulo y datos de la orden ${r.orden} listos en el chat de ${p.chat}`, body: `Clave ${p.clave || '(no la vi: agrégala)'}${r.codigo ? ` · código ${r.codigo}` : ''}. Revisa y presiona Enter para enviarlo.` });
+      return;
+    }
+  }
   notifier.show({
     kind: 'shalompro', accountName: 'Shalom Pro', canReply: false,
     title: `🔑 Registrado: ${p.datos.nombre.split(' ')[0] || 'cliente'} · orden ${r.orden}${r.codigo ? ` · código ${r.codigo}` : ''}${p.clave ? ` · clave ${p.clave}` : ''}`,

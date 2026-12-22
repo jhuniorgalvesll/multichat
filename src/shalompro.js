@@ -25,36 +25,45 @@ const VIGIA_CLAVE = String.raw`
       window.__mcVigiaClave = true;
       const nn = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
       const attrs = (i) => nn([i.placeholder, i.getAttribute('aria-label'), i.name, i.id, i.getAttribute('formcontrolname')].join(' '));
-      let buf = '';
+      // Estado de la visita actual a la pantalla de la clave: cada registro empieza de cero (la clave es de cada cliente).
+      const st = { en: false, viejos: new Set(), buf: '' };
       const enClave = () => /clave de seguridad|clave de 4 digitos|crea tu clave|clave secreta/.test(nn(document.body ? document.body.innerText : ''))
         || [...document.querySelectorAll('input')].some((i) => /clave|pin/.test(attrs(i)) && !/contrasena|password|usuario/.test(attrs(i)))
         || new Set([...document.querySelectorAll('button, [role="button"]')].map((b) => b.textContent.trim()).filter((x) => /^\d$/.test(x))).size === 10;
-      const leerCasillas = () => {
+      const casillas = () => {
         const ins = [...document.querySelectorAll('input')].filter((i) => !/^(hidden|checkbox|radio|submit|button)$/i.test(i.type || ''));
-        const una = ins.map((i) => String(i.value || '').replace(/\s/g, '')).find((v) => /^\d{4}$/.test(v));
-        if (una) return una;
+        const out = ins.map((i) => String(i.value || '').replace(/\s/g, '')).filter((v) => /^\d{4}$/.test(v));
         const sueltas = ins.filter((i) => /^\d$/.test(String(i.value || '')) && (i.maxLength === 1 || i.getBoundingClientRect().width < 70));
-        return sueltas.length === 4 ? sueltas.map((i) => i.value).join('') : '';
+        if (sueltas.length === 4) out.push(sueltas.map((i) => i.value).join(''));
+        return out;
       };
       const avisar = (v) => { if (/^\d{4}$/.test(v) && v !== window.__mcClaveVal) { window.__mcClaveVal = v; console.debug('__mc_clave__' + v); } };
       const revisar = () => {
-        if (!enClave()) { buf = ''; return; }
-        const v = leerCasillas();
-        if (v) avisar(v); else if (buf.length === 4) avisar(buf);
+        if (!enClave()) { if (st.en) { st.en = false; st.buf = ''; } return; }
+        if (!st.en) {
+          // Recién llega a la pantalla de la clave: lo que ya estuviera escrito (de un registro anterior) no cuenta.
+          st.en = true; st.buf = ''; st.viejos = new Set(casillas()); window.__mcClaveVal = '';
+        }
+        const v = casillas().find((x) => !st.viejos.has(x));
+        if (v) avisar(v); else if (st.buf.length === 4) avisar(st.buf);
       };
+      window.__mcClaveRevisar = revisar;
+      window.__mcClaveOlvidar = () => { st.en = false; st.buf = ''; st.viejos = new Set(); window.__mcClaveVal = ''; };
       document.addEventListener('click', (e) => {
         if (!e.target || !e.target.closest || !enClave()) return;
+        revisar();
         const el = e.target.closest('button, [role="button"], td, li, span, div, a');
         if (!el) return;
         const tx = el.textContent.trim();
         const tag = nn(tx + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (typeof el.className === 'string' ? el.className : ''));
-        if (/^\d$/.test(tx)) { if (buf.length < 4) buf += tx; }
-        else if (/limpiar|clear/.test(tag)) buf = '';
-        else if (/borrar|eliminar|backspace|delete|retroceso|⌫/.test(tag) && tx.length < 20) buf = buf.slice(0, -1);
+        if (/^\d$/.test(tx)) { if (st.buf.length < 4) st.buf += tx; st.viejos = new Set(); }
+        else if (/limpiar|clear/.test(tag)) { st.buf = ''; st.viejos = new Set(); }
+        else if (/borrar|eliminar|backspace|delete|retroceso|⌫/.test(tag) && tx.length < 20) { st.buf = st.buf.slice(0, -1); st.viejos = new Set(); }
       }, true);
       document.addEventListener('keydown', (e) => {
         if (!enClave()) return;
-        if (/^\d$/.test(e.key)) { if (buf.length < 4) buf += e.key; } else if (e.key === 'Backspace') buf = buf.slice(0, -1);
+        revisar();
+        if (/^\d$/.test(e.key)) { if (st.buf.length < 4) st.buf += e.key; st.viejos = new Set(); } else if (e.key === 'Backspace') { st.buf = st.buf.slice(0, -1); st.viejos = new Set(); }
       }, true);
       for (const ev of ['input', 'change', 'click', 'keyup', 'mouseup']) document.addEventListener(ev, () => { setTimeout(revisar, 60); setTimeout(revisar, 400); }, true);
       setTimeout(revisar, 0);
@@ -88,14 +97,10 @@ function stepScript(d, h) {
     if (!window.__mcVigia) {
       window.__mcVigia = true;
       const n = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/\\s+/g, ' ');
-      let ultimaClave = '', ultimoLogin = '';
+      let ultimoLogin = '';
       const revisar = () => {
         const tx = n(document.body ? document.body.innerText : '');
-        if (/clave de seguridad|clave de 4 digitos/.test(tx)) {
-          const v = [...document.querySelectorAll('input')].map((i) => String(i.value || '')).find((x) => /^\\d{4}$/.test(x));
-          if (v && v !== ultimaClave) { ultimaClave = v; console.debug('__mc_clave__' + v); }
-          return;
-        }
+        if (/clave de seguridad|clave de 4 digitos/.test(tx)) return; // la clave la anota el vigía de la clave
         const pw = [...document.querySelectorAll('input[type=password]')].filter((i) => i.offsetParent !== null);
         if (pw.length !== 1 || !/inicia(r)? sesion|ingresa|olvid|login|acceder/.test(tx)) return;
         const us = [...document.querySelectorAll('input')].filter((i) => i.offsetParent !== null && !/^(hidden|checkbox|radio|submit|button|password)$/i.test(i.type || '') && (i.compareDocumentPosition(pw[0]) & Node.DOCUMENT_POSITION_FOLLOWING)).pop();
@@ -242,11 +247,8 @@ ${VIGIA_CLAVE}
     // ---- 5. Clave de seguridad: se anota la que escribió el vendedor ----
     if (/clave de seguridad|clave de 4 digitos|crea tu clave/.test(t)) {
       out.paso = 'clave';
-      const ins = [...document.querySelectorAll('input')].filter((i) => /^\\d{4}$/.test(String(i.value || '')));
-      const zona = (i) => { let n = i; for (let k = 0; k < 4 && n.parentElement; k++) n = n.parentElement; return norm(n.textContent); };
-      const i = ins.find((x) => /clave/.test(etiqueta(x) + ' ' + zona(x))) || ins.find(visible) || ins[0];
-      if (i) out.clave = i.value;
-      if (!out.clave && window.__mcClaveVal) out.clave = window.__mcClaveVal;
+      if (window.__mcClaveRevisar) window.__mcClaveRevisar();
+      out.clave = window.__mcClaveVal || '';
       return out;
     }
     // ---- 4. ¿Quién recibirá el envío? ----
