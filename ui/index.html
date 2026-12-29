@@ -284,7 +284,10 @@
           <details class="ticket-dest2" id="ticket-dest2" hidden>
             <summary>👥 Segundo destinatario (opcional)</summary>
             <label>Nombre (recoge si el primero no puede) <input id="ticket-name2" maxlength="90" placeholder="Nombre completo"></label>
-            <label>DNI del segundo destinatario <input id="ticket-dni2" inputmode="numeric" maxlength="12"><small class="ticket-dni-hint" id="ticket-dni2-hint"></small></label>
+            <div class="row">
+              <label>DNI <input id="ticket-dni2" inputmode="numeric" maxlength="12"><small class="ticket-dni-hint" id="ticket-dni2-hint"></small></label>
+              <label>Celular <input id="ticket-phone2" inputmode="tel" maxlength="20"></label>
+            </div>
           </details>
           <div class="ag-enviadas" id="ticket-enviadas" hidden>
             <span>🏢 Agencias que le enviaste:</span>

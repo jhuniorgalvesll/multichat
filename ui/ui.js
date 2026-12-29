@@ -1094,7 +1094,7 @@ const TICKET_PANEL_WIDE = 700;
 const TICKET_PANEL_COMPACT = 430;
 const WIDE_SCREEN = 1500;
 const TICKET_FIELDS = [
-  'profileId', 'channel', 'name', 'dni', 'phone', 'name2', 'dni2', 'destination', 'agent', 'address', 'district',
+  'profileId', 'channel', 'name', 'dni', 'phone', 'name2', 'dni2', 'phone2', 'destination', 'agent', 'address', 'district',
   'reference', 'reference2', 'note', 'orderNumber',
 ];
 // Datos del remitente editables en cada ticket → campo del remitente del que se llenan.
@@ -1102,7 +1102,7 @@ const TICKET_SENDER_FIELDS = {
   origin: 'origin', sender: 'sender', senderAddress: 'address', email: 'email', website: 'website', storePhone: 'phone',
 };
 const TICKET_LABELS = {
-  name: 'nombre', dni: 'DNI', phone: 'celular', name2: '2.º destinatario', dni2: 'DNI del 2.º destinatario', destination: 'destino', agent: 'agencia', address: 'dirección',
+  name: 'nombre', dni: 'DNI', phone: 'celular', name2: '2.º destinatario', dni2: 'DNI del 2.º destinatario', phone2: 'celular del 2.º destinatario', destination: 'destino', agent: 'agencia', address: 'dirección',
   district: 'distrito', reference: 'referencia 1', reference2: 'referencia 2', note: 'nota',
 };
 let ticketPanelOpen = false;
@@ -1137,7 +1137,7 @@ function ticketData() {
     else data.agent = '';
   }
   // Segundo destinatario: solo con otras empresas de envío (Marvisur, Flores…), que lo aceptan.
-  if (ticketCarrier !== 'Otra') { data.name2 = ''; data.dni2 = ''; }
+  if (ticketCarrier !== 'Otra') { data.name2 = ''; data.dni2 = ''; data.phone2 = ''; }
   return data;
 }
 
@@ -1453,6 +1453,7 @@ function ticketSummary() {
   add('Celular', data.phone);
   add('Segundo destinatario (puede recoger)', data.name2);
   add('DNI del segundo destinatario', data.dni2);
+  add('Celular del segundo destinatario', data.phone2);
   add('Destino', data.destination);
   add('Agencia', data.agent);
   add(data.agent ? 'Dirección de la agencia' : 'Dirección', data.address);
@@ -1541,7 +1542,7 @@ async function openTicketPanel({ accountId = null, channel = 'WhatsApp', prefill
   $('ticket-dni-hint').textContent = '';
   $('ticket-dni2-hint').textContent = '';
   // Segundo destinatario plegado; se abre solo si ya trae datos.
-  $('ticket-dest2').open = Boolean($('ticket-name2').value || $('ticket-dni2').value);
+  $('ticket-dest2').open = Boolean($('ticket-name2').value || $('ticket-dni2').value || $('ticket-phone2').value);
   dniBuscado = '';
   dniBuscados[''] = ''; dniBuscados[2] = '';
   buscarNombreDelDni();

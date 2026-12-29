@@ -64,6 +64,7 @@ function sanitizeTicket(input) {
     // Segundo destinatario (opcional, solo otras empresas): puede recoger si el primero no puede.
     name2: CARRIERS.includes(input.carrier) ? '' : text(input.name2, 90),
     dni2: CARRIERS.includes(input.carrier) ? '' : text(input.dni2, 20).replace(/\D/g, '').slice(0, 12),
+    phone2: CARRIERS.includes(input.carrier) ? '' : text(input.phone2, 20).replace(/[^\d+ ]/g, ''),
     orderNumber: text(input.orderNumber, 30).replace(/[^\x20-\x7e]/g, ''),
     // Pago del cliente: "Yape · S/ 50.00" y su N° de operación (para la boleta o factura).
     payInfo: text(input.payInfo, 40),

@@ -255,11 +255,16 @@ function renderTicket(container, ticket, baseProfile = {}) {
   phone.append(el('b', '', 'CEL: '), formatPhone(ticket.phone));
   who.append(phone);
   // Segundo destinatario (opcional): también puede recoger el paquete.
-  if (ticket.name2 || ticket.dni2) {
+  if (ticket.name2 || ticket.dni2 || ticket.phone2) {
     const otro = el('div', 't-value t-dest2');
     otro.append(el('b', '', 'O RECOGE: '), ticket.name2 || '');
-    if (ticket.dni2) otro.append(el('b', '', '  DNI: '), ticket.dni2);
     who.append(otro);
+    if (ticket.dni2 || ticket.phone2) {
+      const datos2 = el('div', 't-value t-dest2');
+      if (ticket.dni2) datos2.append(el('b', '', 'DNI: '), ticket.dni2);
+      if (ticket.phone2) datos2.append(el('b', '', `${ticket.dni2 ? '  ' : ''}CEL: `), formatPhone(ticket.phone2));
+      who.append(datos2);
+    }
   }
   root.append(section('DESTINATARIO', ICONS.box, who));
 

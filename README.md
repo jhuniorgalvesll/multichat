@@ -40,6 +40,10 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.46.2
+
+- 📱 Celular del segundo destinatario en el ticket.
+
 ## Novedades v1.46.1
 
 - 👥 Segundo destinatario plegado: se abre con un clic.

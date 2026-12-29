@@ -3,6 +3,12 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.46.2',
+    items: [
+      '📱 Segundo destinatario: ahora también tiene su celular (junto al DNI). Sale en el ticket ("DNI … CEL …") y en el mensaje de datos para el cliente.',
+    ],
+  },
+  {
     version: '1.46.1',
     items: [
       '👥 El segundo destinatario ahora va plegado en una sola línea ("▸ 👥 Segundo destinatario (opcional)"): haz clic para abrirlo. Así el formulario del ticket no se alarga. Se abre solo cuando ya tiene datos.',
