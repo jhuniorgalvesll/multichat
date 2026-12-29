@@ -3,6 +3,12 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.46.1',
+    items: [
+      '👥 El segundo destinatario ahora va plegado en una sola línea ("▸ 👥 Segundo destinatario (opcional)"): haz clic para abrirlo. Así el formulario del ticket no se alarga. Se abre solo cuando ya tiene datos.',
+    ],
+  },
+  {
     version: '1.46.0',
     items: [
       '👥 Ticket con "Otra" empresa de envío (Marvisur, Flores, Cruz del Sur…): segundo destinatario opcional, por si el primero no puede recoger. Al escribir su DNI, el nombre se busca y se llena solo, igual que el principal.',

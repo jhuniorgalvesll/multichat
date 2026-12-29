@@ -1783,3 +1783,10 @@ body.quieto *, body.quieto *::before, body.quieto *::after { animation-play-stat
 .bol-coti { display: flex; gap: 8px; align-items: center; }
 .bol-coti input { flex: 1; }
 .bol-coti .link-btn { white-space: nowrap; font-size: 12px; }
+.ticket-dest2 { border: 1px dashed var(--bar-border); border-radius: 10px; padding: 6px 10px; }
+.ticket-dest2 > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); list-style: none; }
+.ticket-dest2 > summary::-webkit-details-marker { display: none; }
+.ticket-dest2 > summary::before { content: '▸ '; }
+.ticket-dest2[open] > summary::before { content: '▾ '; }
+.ticket-dest2[open] { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; }
+.ticket-dest2[hidden] { display: none; }

@@ -1540,6 +1540,8 @@ async function openTicketPanel({ accountId = null, channel = 'WhatsApp', prefill
   $(['ticket-name', 'ticket-phone', 'ticket-destination'].find((id) => !$(id).value) || 'ticket-orderNumber').focus();
   $('ticket-dni-hint').textContent = '';
   $('ticket-dni2-hint').textContent = '';
+  // Segundo destinatario plegado; se abre solo si ya trae datos.
+  $('ticket-dest2').open = Boolean($('ticket-name2').value || $('ticket-dni2').value);
   dniBuscado = '';
   dniBuscados[''] = ''; dniBuscados[2] = '';
   buscarNombreDelDni();
