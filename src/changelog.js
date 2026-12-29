@@ -3,6 +3,13 @@
 // Novedades que se muestran en el panel de MultiChat Pro (clic en el logo). La más nueva primero.
 module.exports = [
   {
+    version: '1.46.0',
+    items: [
+      '👥 Ticket con "Otra" empresa de envío (Marvisur, Flores, Cruz del Sur…): segundo destinatario opcional, por si el primero no puede recoger. Al escribir su DNI, el nombre se busca y se llena solo, igual que el principal.',
+      '🖨 En el ticket sale como "O RECOGE: nombre · DNI", y también va en el mensaje de datos para que el cliente lo confirme.',
+    ],
+  },
+  {
     version: '1.45.2',
     items: [
       '🔑 Shalom Pro: cada registro toma solo la clave que marcas en ese momento. Ya no se cuela la clave del cliente anterior (aunque Shalom la deje escrita).',

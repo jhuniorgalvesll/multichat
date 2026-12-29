@@ -254,6 +254,13 @@ function renderTicket(container, ticket, baseProfile = {}) {
   const phone = el('div', 't-value t-big');
   phone.append(el('b', '', 'CEL: '), formatPhone(ticket.phone));
   who.append(phone);
+  // Segundo destinatario (opcional): también puede recoger el paquete.
+  if (ticket.name2 || ticket.dni2) {
+    const otro = el('div', 't-value t-dest2');
+    otro.append(el('b', '', 'O RECOGE: '), ticket.name2 || '');
+    if (ticket.dni2) otro.append(el('b', '', '  DNI: '), ticket.dni2);
+    who.append(otro);
+  }
   root.append(section('DESTINATARIO', ICONS.box, who));
 
   // Solo se imprime lo que se llenó (cada envío puede ir a agencia o a domicilio).

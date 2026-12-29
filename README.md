@@ -40,6 +40,10 @@ Ninguna automatiza mensajes: no hay envíos automáticos, bots ni mensajes masiv
 | **Siempre encima** de otras ventanas | ⚙ → *Mantener siempre encima* |
 | **Copia de seguridad**: exportar/importar pestañas, respuestas rápidas y ajustes (sin sesiones ni contraseña) | ⚙ → *Copia de seguridad* |
 
+## Novedades v1.46.0
+
+- 👥 Segundo destinatario opcional (con DNI y nombre automático) para otras empresas de envío.
+
 ## Novedades v1.45.2
 
 - 🔑 Shalom Pro: la clave de 4 dígitos es la de cada registro (no se repite la anterior).

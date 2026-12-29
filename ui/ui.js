@@ -1094,7 +1094,7 @@ const TICKET_PANEL_WIDE = 700;
 const TICKET_PANEL_COMPACT = 430;
 const WIDE_SCREEN = 1500;
 const TICKET_FIELDS = [
-  'profileId', 'channel', 'name', 'dni', 'phone', 'destination', 'agent', 'address', 'district',
+  'profileId', 'channel', 'name', 'dni', 'phone', 'name2', 'dni2', 'destination', 'agent', 'address', 'district',
   'reference', 'reference2', 'note', 'orderNumber',
 ];
 // Datos del remitente editables en cada ticket → campo del remitente del que se llenan.
@@ -1102,7 +1102,7 @@ const TICKET_SENDER_FIELDS = {
   origin: 'origin', sender: 'sender', senderAddress: 'address', email: 'email', website: 'website', storePhone: 'phone',
 };
 const TICKET_LABELS = {
-  name: 'nombre', dni: 'DNI', phone: 'celular', destination: 'destino', agent: 'agencia', address: 'dirección',
+  name: 'nombre', dni: 'DNI', phone: 'celular', name2: '2.º destinatario', dni2: 'DNI del 2.º destinatario', destination: 'destino', agent: 'agencia', address: 'dirección',
   district: 'distrito', reference: 'referencia 1', reference2: 'referencia 2', note: 'nota',
 };
 let ticketPanelOpen = false;
@@ -1136,6 +1136,8 @@ function ticketData() {
     if (olvaMode === 'agencia') for (const f of OLVA_AGENCIA_HIDDEN) data[f] = '';
     else data.agent = '';
   }
+  // Segundo destinatario: solo con otras empresas de envío (Marvisur, Flores…), que lo aceptan.
+  if (ticketCarrier !== 'Otra') { data.name2 = ''; data.dni2 = ''; }
   return data;
 }
 
@@ -1414,6 +1416,7 @@ function setTicketCarrier(carrier) {
   for (const btn of document.querySelectorAll('#ticket-carrier button')) btn.classList.toggle('on', btn.dataset.carrier === ticketCarrier);
   $('ticket-carrierName-label').hidden = ticketCarrier !== 'Otra';
   $('ticket-carrier-quick').hidden = ticketCarrier !== 'Otra';
+  $('ticket-dest2').hidden = ticketCarrier !== 'Otra';
   const shalom = ticketCarrier === 'Shalom';
   const olva = ticketCarrier === 'Olva';
   if (shalom) { shapeForShalom(); setTimeout(completarDireccionShalom, 0); }
@@ -1448,6 +1451,8 @@ function ticketSummary() {
   add('Destinatario', data.name);
   add('DNI', data.dni);
   add('Celular', data.phone);
+  add('Segundo destinatario (puede recoger)', data.name2);
+  add('DNI del segundo destinatario', data.dni2);
   add('Destino', data.destination);
   add('Agencia', data.agent);
   add(data.agent ? 'Dirección de la agencia' : 'Dirección', data.address);
@@ -1534,7 +1539,9 @@ async function openTicketPanel({ accountId = null, channel = 'WhatsApp', prefill
   layoutTicketPanel();
   $(['ticket-name', 'ticket-phone', 'ticket-destination'].find((id) => !$(id).value) || 'ticket-orderNumber').focus();
   $('ticket-dni-hint').textContent = '';
+  $('ticket-dni2-hint').textContent = '';
   dniBuscado = '';
+  dniBuscados[''] = ''; dniBuscados[2] = '';
   buscarNombreDelDni();
   // Primera vez (PC nueva): todavía no hay remitente; se pide agregar los datos de la empresa.
   if (!ticketProfiles.length) {
@@ -3279,28 +3286,36 @@ $('ruc-chat').addEventListener('click', async () => {
 
 // -- Ticket: con el DNI escrito y el destinatario vacío, se busca el nombre y se llena solo --
 let dniBuscado = '';
-let dniTimer = null;
-function buscarNombreDelDni() {
+// Vale para el destinatario y para el segundo destinatario (opcional): sufijo '' o '2'.
+const dniBuscados = { '': '', 2: '' };
+function buscarNombreDelDni(n = '') {
   if (!ticketPanelOpen) return;
-  const dni = $('ticket-dni').value.replace(/\D/g, '');
-  if (!/^\d{8}$/.test(dni) || $('ticket-name').value.trim() || dni === dniBuscado) return;
-  dniBuscado = dni;
-  $('ticket-dni-hint').textContent = '🔎 Buscando el nombre…';
+  const dni = $(`ticket-dni${n}`).value.replace(/\D/g, '');
+  if (!/^\d{8}$/.test(dni) || $(`ticket-name${n}`).value.trim() || dni === dniBuscados[n]) return;
+  dniBuscados[n] = dni;
+  if (!n) dniBuscado = dni;
+  $(`ticket-dni${n}-hint`).textContent = '🔎 Buscando el nombre…';
   api.buscarNombreDni(dni);
 }
-$('ticket-dni').addEventListener('input', () => {
-  clearTimeout(dniTimer);
-  if (!/^\d{8}$/.test($('ticket-dni').value.replace(/\D/g, ''))) $('ticket-dni-hint').textContent = '';
-  dniTimer = setTimeout(buscarNombreDelDni, 700);
-});
+const dniTimers = {};
+for (const n of ['', '2']) {
+  $(`ticket-dni${n}`).addEventListener('input', () => {
+    clearTimeout(dniTimers[n]);
+    if (!/^\d{8}$/.test($(`ticket-dni${n}`).value.replace(/\D/g, ''))) $(`ticket-dni${n}-hint`).textContent = '';
+    dniTimers[n] = setTimeout(() => buscarNombreDelDni(n), 700);
+  });
+}
 api.onDniName(({ dni, name }) => {
-  if (!ticketPanelOpen || $('ticket-dni').value.replace(/\D/g, '') !== dni) return;
-  if (!$('ticket-name').value.trim()) {
-    $('ticket-name').value = name;
-    $('ticket-name').classList.add('auto');
-    updateTicketPreview();
+  if (!ticketPanelOpen) return;
+  for (const n of ['', '2']) {
+    if ($(`ticket-dni${n}`).value.replace(/\D/g, '') !== dni) continue;
+    if (!$(`ticket-name${n}`).value.trim()) {
+      $(`ticket-name${n}`).value = name;
+      $(`ticket-name${n}`).classList.add('auto');
+      updateTicketPreview();
+    }
+    $(`ticket-dni${n}-hint`).textContent = '✓ Nombre encontrado por DNI: revísalo';
   }
-  $('ticket-dni-hint').textContent = '✓ Nombre encontrado por DNI: revísalo';
 });
 
 // Ajustes que cambian después (por ejemplo, al elegir la carpeta compartida): se vuelve a dibujar la lista.

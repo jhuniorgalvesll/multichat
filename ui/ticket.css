@@ -81,6 +81,7 @@
 .t-label { font-weight: 800; font-size: 9.6pt; text-transform: uppercase; }
 .t-value { font-size: 8.4pt; text-transform: uppercase; overflow-wrap: anywhere; }
 .t-value.t-big { font-size: 10pt; }
+.t-value.t-dest2 { font-size: 9pt; margin-top: 2px; }
 .t-value.t-name { font-size: 11pt; font-weight: 800; line-height: 1.2; }
 .t-value b { font-weight: 800; }
 
